@@ -20,7 +20,7 @@ export const phoneSchema = z
   .trim()
   .regex(/^\+?\d{10,15}$/, 'Enter 10 to 15 digits, with an optional + at the start');
 
-function requiredText(label: string, min: number, max: number) {
+export function requiredText(label: string, min: number, max: number) {
   return z
     .string()
     .trim()
