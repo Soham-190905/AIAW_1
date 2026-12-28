@@ -4,10 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsup",
-    "start": "node dist/server.js",
-    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "db:migrate": "prisma migrate deploy && prisma generate",
     "db:seed": "prisma db seed",
