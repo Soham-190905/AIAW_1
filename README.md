@@ -13,6 +13,12 @@ The base is being built step by step. See [docs/starter-code.md](docs/starter-co
    npm ci
    ```
 
+To run the web app without the API, set `VITE_USE_MSW=true` in `apps/web/.env.local` and start it with:
+
+```powershell
+npm run dev -w apps/web
+```
+
 ## Checks
 
 Run these before you push:

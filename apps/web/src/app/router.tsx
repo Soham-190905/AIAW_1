@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router';
+import { AppLayout } from './AppLayout';
 import DashboardPage from '../pages/DashboardPage';
 import EventDetailsPage from '../pages/EventDetailsPage';
 import EventListPage from '../pages/EventListPage';
@@ -15,20 +16,22 @@ import SignupPage from '../pages/SignupPage';
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/events" element={<EventListPage />} />
-        <Route path="/events/:id" element={<EventDetailsPage />} />
-        <Route path="/events/:id/register" element={<EventRegistrationPage />} />
-        <Route path="/organizer/events" element={<MyEventsPage />} />
-        <Route path="/organizer/events/new" element={<OrganizerEventCreatePage />} />
-        <Route path="/organizer/events/:id/edit" element={<OrganizerEventEditPage />} />
-        <Route path="/organizer/events/:id/registrations" element={<ParticipantListPage />} />
-        <Route path="/403" element={<ForbiddenPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <AppLayout>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/events" element={<EventListPage />} />
+          <Route path="/events/:id" element={<EventDetailsPage />} />
+          <Route path="/events/:id/register" element={<EventRegistrationPage />} />
+          <Route path="/organizer/events" element={<MyEventsPage />} />
+          <Route path="/organizer/events/new" element={<OrganizerEventCreatePage />} />
+          <Route path="/organizer/events/:id/edit" element={<OrganizerEventEditPage />} />
+          <Route path="/organizer/events/:id/registrations" element={<ParticipantListPage />} />
+          <Route path="/403" element={<ForbiddenPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AppLayout>
     </BrowserRouter>
   );
 }
