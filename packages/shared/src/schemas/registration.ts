@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { RegistrationStatus } from '../enums';
 import {
   designationSchema,
+  MAX_SEARCH_LENGTH,
   organizationSchema,
   pagingSchema,
   personNameSchema,
@@ -44,8 +45,11 @@ export const createRegistrationSchema = registrationSchema;
 export type CreateRegistrationInput = RegistrationInput;
 
 export const registrationListQuerySchema = pagingSchema.extend({
-  // As long as the longest searched column. SQL Server fails on much longer texts.
-  search: z.string().trim().max(255, 'Search must have at most 255 characters').optional(),
+  search: z
+    .string()
+    .trim()
+    .max(MAX_SEARCH_LENGTH, `Search must have at most ${MAX_SEARCH_LENGTH} characters`)
+    .optional(),
   status: z.enum(RegistrationStatus).optional(),
   sortBy: z.enum(['registeredAt', 'fullName']).default('registeredAt'),
   order: sortOrderSchema.default('asc'),

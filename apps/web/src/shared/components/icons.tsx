@@ -25,3 +25,4 @@ export const DashboardIcon = createIcon(
   'M4 4h7v9H4zM15 4h5v5h-5zM15 13h5v7h-5zM4 17h7v3H4z',
 );
 export const LogOutIcon = createIcon('LogOut', 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4');
+export const BackIcon = createIcon('Back', 'M20 12H4M10 6l-6 6 6 6');
