@@ -1,13 +1,27 @@
+import type { CreateEventInput, createEventSchema, EventDto } from '@event-portal/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Box, Button, MenuItem, Stack, TextField } from '@mui/material';
 import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker';
-import { EventCategory, type CreateEventInput, type createEventSchema } from '@event-portal/shared';
-import { useState, type ReactNode } from 'react';
-import { Controller, useForm, type Control, type Resolver } from 'react-hook-form';
+import type { ReactNode } from 'react';
+import {
+  Controller,
+  useForm,
+  type Control,
+  type Resolver,
+  type ResolverResult,
+} from 'react-hook-form';
 import { Link as RouterLink } from 'react-router';
 import { ApiError } from '../../../shared/api';
-import { toFieldErrors, toUncheckedInput, type EventFormValues } from './eventFormValues';
-import { toLabel } from './format';
+import { errorMessage } from '../../auth/errorMessage';
+import { CATEGORY_LABELS } from '../eventText';
+import { ErrorSummary } from './ErrorSummary';
+import {
+  emptyEvent,
+  toFieldErrors,
+  toFormValues,
+  toUncheckedInput,
+  type EventFormValues,
+} from './eventFormValues';
 
 type FormControl = Control<EventFormValues, unknown, CreateEventInput>;
 
@@ -15,13 +29,137 @@ type FormControl = Control<EventFormValues, unknown, CreateEventInput>;
 function createResolver(
   schema: typeof createEventSchema,
 ): Resolver<EventFormValues, unknown, CreateEventInput> {
-  const resolve = zodResolver(schema) as unknown as Resolver<
-    ReturnType<typeof toUncheckedInput>,
-    unknown,
-    CreateEventInput
-  >;
-  return (values, context, options) =>
-    resolve(toUncheckedInput(values), context, options as never) as never;
+  // Both sides have the same field names, but the form holds other types.
+  const validate = zodResolver(schema) as unknown as (
+    values: ReturnType<typeof toUncheckedInput>,
+    context: unknown,
+    options: unknown,
+  ) => Promise<ResolverResult<EventFormValues, CreateEventInput>>;
+  return (values, context, options) => validate(toUncheckedInput(values), context, options);
+}
+
+interface EventFormProps {
+  schema: typeof createEventSchema;
+  /** The event to edit. Without it, the form starts empty. */
+  event?: EventDto;
+  submitLabel: string;
+  discardLabel: string;
+  discardTo: string;
+  /** Rejects when the API refuses the event. */
+  onSave: (input: CreateEventInput) => Promise<void>;
+}
+
+export function EventForm({
+  schema,
+  event,
+  submitLabel,
+  discardLabel,
+  discardTo,
+  onSave,
+}: EventFormProps) {
+  const {
+    control,
+    handleSubmit,
+    setError,
+    setFocus,
+    formState: { errors, isSubmitting, submitCount },
+  } = useForm<EventFormValues, unknown, CreateEventInput>({
+    defaultValues: event ? toFormValues(event) : emptyEvent,
+    resolver: createResolver(schema),
+    // The summary gets the focus instead.
+    shouldFocusError: false,
+  });
+
+  const onSubmit = handleSubmit(async (input) => {
+    try {
+      await onSave(input);
+    } catch (error) {
+      const fieldErrors = error instanceof ApiError ? toFieldErrors(error) : [];
+      for (const { field, message } of fieldErrors) setError(field, { message });
+      if (fieldErrors.length === 0) setError('root', { message: errorMessage(error) });
+    }
+  });
+
+  const hasStarted = event?.status === 'ONGOING';
+
+  return (
+    <Stack component="form" noValidate onSubmit={onSubmit} spacing={4} sx={{ maxWidth: 860 }}>
+      {errors.root && <Alert severity="error">{errors.root.message}</Alert>}
+      <ErrorSummary errors={errors} submitCount={submitCount} onSelect={setFocus} />
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 3,
+          alignItems: 'start',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+        }}
+      >
+        <FormTextField control={control} name="name" label="Event name" wide />
+        <FormTextField
+          control={control}
+          name="description"
+          label="Description"
+          hint="10 to 2,000 characters"
+          multiline
+          wide
+        />
+        <FormTextField control={control} name="category" label="Category">
+          {Object.entries(CATEGORY_LABELS).map(([category, label]) => (
+            <MenuItem key={category} value={category}>
+              {label}
+            </MenuItem>
+          ))}
+        </FormTextField>
+        <FormTextField
+          control={control}
+          name="venue"
+          label="Venue"
+          hint="Write “Online” for a virtual event"
+        />
+        <FormDateField
+          control={control}
+          name="startAt"
+          label="Start"
+          disabled={hasStarted}
+          hint={hasStarted ? 'Locked, because the event has started' : undefined}
+        />
+        <FormDateField control={control} name="endAt" label="End" />
+        <FormTextField
+          control={control}
+          name="capacity"
+          label="Capacity"
+          hint={capacityHint(event?.activeRegistrations ?? 0)}
+          inputMode="numeric"
+        />
+      </Box>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
+        <Button type="submit" variant="contained" disabled={isSubmitting}>
+          {isSubmitting ? 'Saving…' : submitLabel}
+        </Button>
+        <Button component={RouterLink} to={discardTo} variant="outlined" disabled={isSubmitting}>
+          {discardLabel}
+        </Button>
+      </Stack>
+    </Stack>
+  );
+}
+
+function capacityHint(active: number): string {
+  if (active === 0) return 'Number of seats, from 1 to 100,000';
+  return `${active} active ${active === 1 ? 'registration' : 'registrations'}, so ${active} or more`;
+}
+
+interface FormTextFieldProps {
+  control: FormControl;
+  name: 'name' | 'description' | 'category' | 'venue' | 'capacity';
+  label: string;
+  hint?: string;
+  multiline?: boolean;
+  inputMode?: 'numeric';
+  /** Uses both columns of the form. */
+  wide?: boolean;
+  /** The options. With options, the field is a select. */
+  children?: ReactNode;
 }
 
 function FormTextField({
@@ -29,19 +167,11 @@ function FormTextField({
   name,
   label,
   hint,
-  multiline = false,
+  multiline,
   inputMode,
+  wide,
   children,
-}: {
-  control: FormControl;
-  name: 'name' | 'description' | 'category' | 'venue' | 'capacity';
-  label: string;
-  hint?: string;
-  multiline?: boolean;
-  inputMode?: 'numeric';
-  /** The options. With options, the field is a select. */
-  children?: ReactNode;
-}) {
+}: FormTextFieldProps) {
   return (
     <Controller
       control={control}
@@ -53,13 +183,13 @@ function FormTextField({
           id={`event-${name}`}
           label={label}
           required
-          fullWidth
           multiline={multiline}
           minRows={multiline ? 4 : undefined}
           select={children !== undefined}
-          error={error !== undefined}
+          error={!!error}
           helperText={error?.message ?? hint}
           slotProps={{ htmlInput: { inputMode } }}
+          sx={{ gridColumn: wide ? '1 / -1' : undefined }}
         >
           {children}
         </TextField>
@@ -68,19 +198,15 @@ function FormTextField({
   );
 }
 
-function FormDateField({
-  control,
-  name,
-  label,
-  hint,
-  disabled = false,
-}: {
+interface FormDateFieldProps {
   control: FormControl;
   name: 'startAt' | 'endAt';
   label: string;
   hint?: string;
   disabled?: boolean;
-}) {
+}
+
+function FormDateField({ control, name, label, hint, disabled }: FormDateFieldProps) {
   return (
     <Controller
       control={control}
@@ -92,114 +218,26 @@ function FormDateField({
           label={label}
           value={field.value}
           onChange={field.onChange}
-          inputRef={field.ref}
+          // The input of the picker is hidden, so the focus goes to its first visible part.
+          ref={(picker: HTMLDivElement | null) =>
+            field.ref({
+              focus: () => picker?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus(),
+            })
+          }
           disabled={disabled}
+          // The month as a word and 24 hours, like the dates on the other pages.
+          format="DD MMM YYYY HH:mm"
+          ampm={false}
           slotProps={{
             textField: {
               required: true,
-              fullWidth: true,
               onBlur: field.onBlur,
-              error: error !== undefined,
+              error: !!error,
               helperText: error?.message ?? hint,
             },
           }}
         />
       )}
     />
-  );
-}
-
-export function EventForm({
-  schema,
-  defaultValues,
-  submitLabel,
-  startLocked = false,
-  activeRegistrations = 0,
-  onSave,
-}: {
-  schema: typeof createEventSchema;
-  defaultValues: EventFormValues;
-  submitLabel: string;
-  /** The start of an ongoing event can't be changed. */
-  startLocked?: boolean;
-  activeRegistrations?: number;
-  /** Rejects with the `ApiError` when the API refuses the event. */
-  onSave: (input: CreateEventInput) => Promise<void>;
-}) {
-  const [formError, setFormError] = useState<string>();
-  const {
-    control,
-    handleSubmit,
-    setError,
-    formState: { isSubmitting },
-  } = useForm<EventFormValues, unknown, CreateEventInput>({
-    defaultValues,
-    resolver: createResolver(schema),
-  });
-
-  const save = async (input: CreateEventInput) => {
-    setFormError(undefined);
-    try {
-      await onSave(input);
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      const fieldErrors = toFieldErrors(error);
-      fieldErrors.forEach(({ field, message }, index) =>
-        setError(field, { type: 'server', message }, { shouldFocus: index === 0 }),
-      );
-      if (fieldErrors.length === 0) setFormError(error.message);
-    }
-  };
-
-  return (
-    <Box
-      component="form"
-      noValidate
-      onSubmit={(event) => void handleSubmit(save)(event)}
-      sx={{ maxWidth: 720 }}
-    >
-      <Stack spacing={3}>
-        {formError && <Alert severity="error">{formError}</Alert>}
-        <FormTextField control={control} name="name" label="Name" />
-        <FormTextField control={control} name="description" label="Description" multiline />
-        <FormTextField control={control} name="category" label="Category">
-          {Object.values(EventCategory).map((category) => (
-            <MenuItem key={category} value={category}>
-              {toLabel(category)}
-            </MenuItem>
-          ))}
-        </FormTextField>
-        <FormTextField control={control} name="venue" label="Venue" />
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
-          <FormDateField
-            control={control}
-            name="startAt"
-            label="Start"
-            disabled={startLocked}
-            hint={startLocked ? 'The event has started, so its start is fixed' : 'Your local time'}
-          />
-          <FormDateField control={control} name="endAt" label="End" hint="Your local time" />
-        </Stack>
-        <FormTextField
-          control={control}
-          name="capacity"
-          label="Capacity"
-          inputMode="numeric"
-          hint={
-            activeRegistrations > 0
-              ? `At least ${activeRegistrations}, the number of active registrations`
-              : undefined
-          }
-        />
-        <Stack direction="row" spacing={2}>
-          <Button type="submit" variant="contained" disabled={isSubmitting}>
-            {submitLabel}
-          </Button>
-          <Button component={RouterLink} to="/organizer/events" disabled={isSubmitting}>
-            Back to my events
-          </Button>
-        </Stack>
-      </Stack>
-    </Box>
   );
 }

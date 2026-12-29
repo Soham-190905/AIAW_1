@@ -55,3 +55,14 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Reason for a disabled Register button | `registrationBlock.ts` gives the first that applies: cancelled, ended, started, already registered, full | One place for the rules of SPEC 4.3 in the web app. The API still checks them in T14 | Decided |
 | Order of the event list | All events, earliest start first, so past events come first | Status filter and sorting belong to T13 | Decided, until T13 |
 | Extras in the design | No photos, "Next up" banner or owner actions on these pages | The SPEC doesn't ask for them | Decided |
+
+## T7 Create, view and edit events (M2)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Changing an event in the API | `lockEvent` in `events.repository.ts` locks the event row first, then the rules are checked in the same transaction | A registration at the same moment can't break the capacity rule | Decided. **Also useful in T12** |
+| After saving | The event's details page opens with a message | As in the design | Decided |
+| Errors in the event form | On the field, and in a summary above the form that leads to each field | As in the style guide. The form is long | Decided |
+| Start and end | One field each for date and time, with the month as a word and 24 hours | A standard MUI component, and it reads like the dates on the other pages | Decided |
+| My events | All own events, earliest start first, without search and filters | The API gets status filter, search and sorting in T13. The design opens on upcoming and ongoing events | Decided, until T13 |
+| Cancel and delete in "My events" | Not in T7 | They belong to T12, in the Actions column of `MyEventsTable.tsx` | Decided |

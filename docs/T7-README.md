@@ -1,6 +1,6 @@
 # T7: Create, view and edit events
 
-Owner: M2. Organizers can create events, see their own events in a table, and edit them. The rules come from sections 4.4 and 5 of [SPEC.md](SPEC.md).
+Owner: M2. Organizers can create events, see their own events in a table, and edit them. The rules come from sections 4.4 and 5 of [SPEC.md](SPEC.md), the look from the [design](design/README.md). Choices that affect other tasks are in [decisions.md](decisions.md).
 
 Cancel and delete are in T12. Search, filters and sorting are in T13.
 
@@ -8,11 +8,11 @@ Cancel and delete are in T12. Search, filters and sorting are in T13.
 
 | Path | What it does |
 |---|---|
-| `/organizer/events` | Table of the organizer's own events with status, registrations and capacity. The page number is kept in the URL |
+| `/organizer/events` | Table of the organizer's own events: date, event, status, registrations and Edit. The page number is kept in the URL |
 | `/organizer/events/new` | Form for a new event |
 | `/organizer/events/:id/edit` | The same form, filled with the current event |
 
-After saving, a message appears and the table opens. The table offers Edit only for upcoming and ongoing events.
+After saving, the event's details page opens with a message. Only upcoming and ongoing events have an Edit button.
 
 ## Endpoints
 
@@ -43,27 +43,18 @@ Both need all seven fields: `name`, `description`, `category`, `venue`, `startAt
    npm run dev -w apps/web
    ```
 
-3. Log in as `organizer1@demo.test`. **Until the login page (T6) is merged**, open <http://localhost:5173>, press F12, and run this in the console:
-
-   ```js
-   const response = await fetch('http://localhost:4000/api/v1/auth/login', {
-     method: 'POST',
-     headers: { 'Content-Type': 'application/json' },
-     body: JSON.stringify({ email: 'organizer1@demo.test', password: 'Demo1234' }),
-   });
-   localStorage.setItem('event-portal-token', (await response.json()).data.token);
-   ```
-
-4. Open <http://localhost:5173/organizer/events>.
+3. Open <http://localhost:5173/login> and log in as `organizer1@demo.test` with the password `Demo1234`.
+4. Choose **My events** in the menu.
 
 | Try this | Expected |
 |---|---|
-| Submit the empty form | An error on every field |
+| Submit the empty form | An error on every field, and a summary that leads to each one |
 | Set the end before the start | An error on End |
 | Set the capacity to 0 or 1.5 | An error on Capacity |
 | Edit an event, save, and refresh | The change is still there |
 | Set the capacity below the registrations | An error on Capacity |
-| Open the edit page of an event of `organizer2@demo.test` | The "No access" page |
+| Edit an ongoing event | Start is locked |
+| Open an event of another organizer from **Events**, and add `/organizer` before and `/edit` after its path | The "No access" page |
 
 ## Done when
 
@@ -82,16 +73,16 @@ npm run test:api
 npm run test:web
 ```
 
-The new tests are in `apps/api/tests/events.test.ts` and `apps/web/src/features/events/manage/manageEvents.test.tsx`.
+The tests of this task are in `apps/api/tests/events.test.ts` and `apps/web/src/features/events/manage/manageEvents.test.tsx`.
 
 ## How it works
 
-- **API** (`apps/api/src/modules/events/`): routes → controller → service → repository, like the login module. Editing runs in one transaction that locks the event row before checking the rules, so a registration at the same moment can't break the capacity rule.
+- **API** (`apps/api/src/modules/events/`): routes → controller → service → repository, like the login module. Editing runs in one transaction that locks the event row before checking the rules.
 - **Web** (`apps/web/src/features/events/manage/`): `EventForm.tsx` is used for create and edit. It checks the values with the schemas from `packages/shared`, and `eventFormValues.ts` converts between form and API values.
-- **Pages** (`apps/web/src/pages/`): the three organizer event pages only pass on the new screens. The router didn't change.
+- **Pages** (`apps/web/src/pages/`): three small files that put the parts together.
 
 ## For the next tasks
 
-- **T6:** save the login token under `AUTH_TOKEN_KEY` from `apps/web/src/shared/api/client.ts`. If the session uses the query key `queryKeys.auth.me()`, it must store the plain user there, because the edit page reads it.
 - **T11:** a participant who opens the create page or "My events" still sees the screen. The API already refuses to create events for them. The "No access" page for the whole organizer area belongs to T11.
-- **T12:** `lockEvent` in `events.repository.ts` can be reused for cancelling and deleting. The buttons belong in the Actions column of `MyEventsPage.tsx`.
+- **T12:** use `lockEvent` in `events.repository.ts` for cancelling and deleting. The buttons belong in the Actions column of `MyEventsTable.tsx`.
+- **T13:** the design opens "My events" on upcoming and ongoing events. That needs the `status` filter of `GET /events`.

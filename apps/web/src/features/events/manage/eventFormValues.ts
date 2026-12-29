@@ -1,6 +1,6 @@
 import type { CreateEventInput, EventDto, FieldError } from '@event-portal/shared';
 import dayjs, { type Dayjs } from 'dayjs';
-import { ApiError } from '../../../shared/api';
+import type { ApiError } from '../../../shared/api';
 
 /** What the fields hold while the user types. The shared schemas check the converted values. */
 export interface EventFormValues {
@@ -12,6 +12,17 @@ export interface EventFormValues {
   endAt: Dayjs | null;
   capacity: string;
 }
+
+/** In the order of the form. */
+export const FIELD_NAMES = [
+  'name',
+  'description',
+  'category',
+  'venue',
+  'startAt',
+  'endAt',
+  'capacity',
+] as const satisfies (keyof EventFormValues)[];
 
 export const emptyEvent: EventFormValues = {
   name: '',
@@ -50,15 +61,13 @@ export function toUncheckedInput(
   };
 }
 
-const isFormField = (field: string): field is keyof EventFormValues =>
-  Object.hasOwn(emptyEvent, field);
-
 /** The errors from the API that belong to a field of the form. */
 export function toFieldErrors(error: ApiError): (FieldError & { field: keyof EventFormValues })[] {
   if (error.code === 'CAPACITY_BELOW_ACTIVE_REGISTRATIONS') {
     return [{ field: 'capacity', message: error.message }];
   }
-  return error.details.flatMap(({ field, message }) =>
-    isFormField(field) ? [{ field, message }] : [],
-  );
+  return error.details.flatMap(({ field, message }) => {
+    const name = FIELD_NAMES.find((fieldName) => fieldName === field);
+    return name ? [{ field: name, message }] : [];
+  });
 }
