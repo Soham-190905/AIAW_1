@@ -16,7 +16,7 @@ export function EmptyState({
         {title}
       </Typography>
       {description && (
-        <Typography color="text.secondary" sx={{ mt: 1 }}>
+        <Typography color="textSecondary" sx={{ mt: 1 }}>
           {description}
         </Typography>
       )}

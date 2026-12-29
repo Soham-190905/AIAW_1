@@ -18,6 +18,7 @@ const item = {
   px: 1.5,
   gap: 1.5,
   borderRadius: 1,
+  fontSize: '1rem',
   fontWeight: 600,
   '&:hover': { bgcolor: 'primary.main' },
   '&:focus-visible': { outlineColor: 'currentColor', outlineOffset: -3 },

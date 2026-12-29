@@ -22,7 +22,7 @@ export function Pagination({
         gap: 1,
       }}
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         Page {page} of {pageCount}
       </Typography>
       <MuiPagination
