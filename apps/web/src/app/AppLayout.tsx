@@ -11,7 +11,8 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material';
-import { Link as RouterLink, useLocation } from 'react-router';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
+import { useAuth } from '../features/auth/useAuth';
 
 const navigation = [
   { label: 'Dashboard', to: '/dashboard' },
@@ -22,8 +23,17 @@ const navigation = [
 export function AppLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const closeMenu = () => setMenuOpen(false);
+
+  const handleLogout = async () => {
+    closeMenu();
+    await logout();
+    // Without the last page, so the next user starts on their own start page.
+    await navigate('/login', { replace: true });
+  };
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -54,6 +64,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </Button>
             ))}
           </Box>
+          {user && (
+            <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1 }}>
+              <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 200 }}>
+                {user.name}
+              </Typography>
+              <Button color="inherit" onClick={handleLogout}>
+                Log out
+              </Button>
+            </Box>
+          )}
           <IconButton
             aria-label="Open navigation menu"
             aria-expanded={menuOpen}
@@ -84,6 +104,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <ListItemText primary={item.label} />
               </ListItemButton>
             ))}
+            {user && (
+              <ListItemButton onClick={handleLogout}>
+                <ListItemText primary="Log out" secondary={user.name} />
+              </ListItemButton>
+            )}
           </List>
         </Box>
       </Drawer>

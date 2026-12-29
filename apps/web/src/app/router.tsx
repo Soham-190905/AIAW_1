@@ -1,4 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router';
+import { HomeRedirect } from '../features/auth/HomeRedirect';
+import { RequireAuth } from '../features/auth/RequireAuth';
 import { AppLayout } from './AppLayout';
 import DashboardPage from '../pages/DashboardPage';
 import EventDetailsPage from '../pages/EventDetailsPage';
@@ -13,13 +15,15 @@ import OrganizerEventEditPage from '../pages/OrganizerEventEditPage';
 import ParticipantListPage from '../pages/ParticipantListPage';
 import SignupPage from '../pages/SignupPage';
 
-export function AppRouter() {
+/** The routes without the browser router, so tests can open any path. */
+export function AppRoutes() {
   return (
-    <BrowserRouter>
-      <AppLayout>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
+    <AppLayout>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="/" element={<HomeRedirect />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/events" element={<EventListPage />} />
           <Route path="/events/:id" element={<EventDetailsPage />} />
@@ -28,10 +32,18 @@ export function AppRouter() {
           <Route path="/organizer/events/new" element={<OrganizerEventCreatePage />} />
           <Route path="/organizer/events/:id/edit" element={<OrganizerEventEditPage />} />
           <Route path="/organizer/events/:id/registrations" element={<ParticipantListPage />} />
-          <Route path="/403" element={<ForbiddenPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </AppLayout>
+        </Route>
+        <Route path="/403" element={<ForbiddenPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </AppLayout>
+  );
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   );
 }

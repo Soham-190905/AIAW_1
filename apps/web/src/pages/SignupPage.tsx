@@ -1,7 +1,13 @@
+import { GuestPage } from '../features/auth/GuestPage';
+import { SignupForm } from '../features/auth/SignupForm';
+
 export default function SignupPage() {
   return (
-    <main>
-      <h1>Sign up</h1>
-    </main>
+    <GuestPage
+      title="Sign up"
+      other={{ question: 'Already have an account?', label: 'Log in', to: '/login' }}
+    >
+      <SignupForm />
+    </GuestPage>
   );
 }
