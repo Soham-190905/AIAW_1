@@ -13,6 +13,32 @@ The base is being built step by step. See [docs/starter-code.md](docs/starter-co
    npm ci
    ```
 
+3. Create `apps/api/.env` as described in the [API README](apps/api/README.md#setup).
+4. Create the database, add the sample data and start the API:
+
+   ```powershell
+   npm run db:migrate -w apps/api
+   npm run db:seed -w apps/api
+   npm run dev -w apps/api
+   ```
+
+To run the web app without the API, set `VITE_USE_MSW=true` in `apps/web/.env.local` and start it with:
+
+```powershell
+npm run dev -w apps/web
+```
+
+## Demo logins
+
+The sample data contains these users. All of them have the password `Demo1234`.
+
+| Role | Email |
+|---|---|
+| Organizer | `organizer1@demo.test`, `organizer2@demo.test` |
+| Participant | `participant1@demo.test` to `participant8@demo.test` |
+
+To start again with fresh sample data, run `npm run db:reset -w apps/api`. It **deletes all local data** first.
+
 ## Checks
 
 Run these before you push:
