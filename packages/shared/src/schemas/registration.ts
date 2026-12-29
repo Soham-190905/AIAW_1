@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { designationSchema, organizationSchema, personNameSchema, phoneSchema } from './common';
+import { RegistrationStatus } from '../enums';
+import {
+  designationSchema,
+  organizationSchema,
+  pagingSchema,
+  personNameSchema,
+  phoneSchema,
+  sortOrderSchema,
+} from './common';
 import { emailSchema } from './auth';
 
 export const personalRegistrationSchema = z.object({
@@ -34,3 +42,12 @@ export type RegistrationInput = z.infer<typeof registrationSchema>;
 
 export const createRegistrationSchema = registrationSchema;
 export type CreateRegistrationInput = RegistrationInput;
+
+export const registrationListQuerySchema = pagingSchema.extend({
+  // As long as the longest searched column. SQL Server fails on much longer texts.
+  search: z.string().trim().max(255, 'Search must have at most 255 characters').optional(),
+  status: z.enum(RegistrationStatus).optional(),
+  sortBy: z.enum(['registeredAt', 'fullName']).default('registeredAt'),
+  order: sortOrderSchema.default('asc'),
+});
+export type RegistrationListQuery = z.infer<typeof registrationListQuerySchema>;

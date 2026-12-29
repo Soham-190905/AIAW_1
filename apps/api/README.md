@@ -2,7 +2,7 @@
 
 The Express API of the Event Management Portal. It runs locally and stores its data in SQL Server.
 
-So far it contains the base (settings, database, errors, logging and `/health`), the login module, and reading events (`GET /events` and `GET /events/:id`). The route files of registrations and dashboard are connected but still empty. Endpoints are described in the [API contract](../../docs/api-contract.md).
+So far it contains the base (settings, database, errors, logging and `/health`), the login module, reading events (`GET /events` and `GET /events/:id`), and the participant list (`GET /events/:id/registrations`). The route file of the dashboard is connected but still empty. Endpoints are described in the [API contract](../../docs/api-contract.md).
 
 ## Setup
 
