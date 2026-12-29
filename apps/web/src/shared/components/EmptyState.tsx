@@ -11,8 +11,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <Box sx={{ py: 5, textAlign: 'center' }}>
-      <Typography variant="h6">{title}</Typography>
+    <Box sx={{ py: 4 }}>
+      <Typography component="h2" variant="h3">
+        {title}
+      </Typography>
       {description && (
         <Typography color="text.secondary" sx={{ mt: 1 }}>
           {description}
