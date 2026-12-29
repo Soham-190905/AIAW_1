@@ -2,7 +2,7 @@
 
 The Express API of the Event Management Portal. It runs locally and stores its data in SQL Server.
 
-So far it contains the base (settings, database, errors, logging and `/health`) and the login module. The route files of events, registrations and dashboard are connected but still empty. Endpoints are described in the [API contract](../../docs/api-contract.md).
+So far it contains the base (settings, database, errors, logging and `/health`), the login module, and reading events (`GET /events` and `GET /events/:id`). The route files of registrations and dashboard are connected but still empty. Endpoints are described in the [API contract](../../docs/api-contract.md).
 
 ## Setup
 
@@ -58,13 +58,13 @@ Run them with `-w apps/api`, for example `npm run dev -w apps/api`.
 | `typecheck` | Checks the types |
 | `db:migrate` | Creates the database if needed, applies new migrations and generates the Prisma client |
 | `db:check` | Reports events with a wrong number of active registrations |
-| `db:seed` | Adds sample data. Works only after step S11 |
-| `db:reset` | **Deletes all local data**, then migrates and seeds. The last part works only after step S11 |
+| `db:seed` | Adds sample data, unless the database already has users |
+| `db:reset` | **Deletes all local data**, then migrates and seeds |
 
 ## Folders
 
 ```text
-prisma/          schema, migrations, database check
+prisma/          schema, migrations, sample data, database check
 src/
   auth/          password hashing, login tokens
   app.ts         the app without listen, so tests can load it alone
@@ -72,7 +72,7 @@ src/
   health.ts      GET /health
   config/        settings
   errors/        AppError, error handler, "not found" handler
-  lib/           database client, transactions, logger
+  lib/           database client, transactions, paging, logger
   middleware/    request ID, request log, login check, role check, rate limit
   modules/       auth, events, registrations, dashboard
 tests/
@@ -86,6 +86,7 @@ Each module has the layers **routes → controller → service → repository**.
 
 - **Login:** everything under `/events`, `/registrations` and `/dashboard` already needs a token. Get the user with `currentUser(req)`.
 - **Role:** add `requireRole(Role.ORGANIZER)` to the route. Check in the service whether the user owns the event.
+- **Lists:** use `toRange` and `toPageMeta` from `lib/paging.ts`, as in `modules/events`.
 - **Expected errors:** `throw new AppError('EVENT_FULL')`. The codes are in `packages/shared`, and the error handler creates the response.
 - **Validation:** call `schema.parse(req.body)` with a schema from `packages/shared`. A wrong value becomes a `VALIDATION_ERROR` with the list of fields.
 - **Transactions:** use `withTransaction`. After a deadlock it runs your function a second time, so change data only through `tx`.
