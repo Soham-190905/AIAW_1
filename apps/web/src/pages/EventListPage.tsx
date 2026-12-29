@@ -1,7 +1,11 @@
+import { EventList } from '../features/events/EventList';
+import { PageHeader } from '../shared/components';
+
 export default function EventListPage() {
   return (
     <main>
-      <h1>Events</h1>
+      <PageHeader title="Events" />
+      <EventList />
     </main>
   );
 }
