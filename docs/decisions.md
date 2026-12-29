@@ -44,3 +44,13 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Filters in the URL | Search, status, sorting and page are kept in the URL | They survive a refresh, as in the event list | Proposed |
 | Numbers on the tabs | None, unlike the design | The API contract doesn't return these counts | Proposed |
 | Cancel and Export CSV | Not in T10 | They belong to T15, which can reuse the filters in `registrations.repository.ts` | Decided |
+
+## T8 Event list and details (M3)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Dates, category names and seats | Use `eventDates`, `CATEGORY_LABELS` and `seatsLeft` from `features/events/eventText.ts` | Events read the same on every page | Decided. **Also useful in T7, T9 and T16** |
+| Event that doesn't exist | `fetchEvent` in `eventsApi.ts` returns `null`, not an error | The page says so at once. An error would be requested three more times first | Decided. **Also for T7 and T9** |
+| Reason for a disabled Register button | `registrationBlock.ts` gives the first that applies: cancelled, ended, started, already registered, full | One place for the rules of SPEC 4.3 in the web app. The API still checks them in T14 | Decided |
+| Order of the event list | All events, earliest start first, so past events come first | Status filter and sorting belong to T13 | Decided, until T13 |
+| Extras in the design | No photos, "Next up" banner or owner actions on these pages | The SPEC doesn't ask for them | Decided |
