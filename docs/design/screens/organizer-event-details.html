@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Event details | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S07 Event details for the event's owner. Same route as S10 (/events/:id), with the actions only an owner has.
+function view(c) { const e = c.ev, s = status(e), regs = people(e), held = regs.filter(p => p.st === 'active').sort((a, b) => cmp(p => p.on)(b, a)), n = held.length, kept = s === 'completed' && n;
+  const say = isFull(e) ? note('warn', 'Every seat is taken. Raise the capacity to accept more people.') : s === 'completed' ? note('info', 'This event has ended, so it can’t be edited or cancelled.') : s === 'cancelled' ? note('info', `This event was cancelled.${e.reason ? ` Reason: ${esc(e.reason)}` : ''}`) : '';
+  const acts = (isOpen(e) ? btn('Edit event', { to: `event-form.html#e-${e.id}`, icon: 'edit' }) + btn('Cancel event', { kind: 'second neg', icon: 'x', attrs: 'data-act="cancelEvent"' }) : '') + btn('Delete event', { kind: 'second neg fill', icon: 'trash', attrs: kept ? 'disabled aria-describedby="kept"' : 'data-act="deleteEvent"' });
+  return backTo('organizer-events.html', 'Back to my events') + say + `<div class="ev-head"><div>${badges(e)}${dateBlock(e, when(e))}<h1>${esc(e.name)}</h1><p class="muted" style="margin:12px 0 24px;max-width:62ch">${esc(e.desc)}</p><div class="row">${acts}</div>${kept ? '<p class="hint" id="kept" style="margin-top:8px">Events with active registrations can’t be deleted.</p>' : ''}</div>${slot(e, 'r-3x2')}</div>
+  <div class="split"><section><div class="page-head" style="margin-bottom:12px"><h2>Latest participants</h2>${regs.length ? `<a href="registrations.html#e-${e.id}">See all participants</a>` : ''}</div>${n ? `<table class="table soft"><thead><tr><th scope="col">Name</th><th scope="col">Organization</th><th scope="col">Registered on</th></tr></thead><tbody>${held.slice(0, 5).map(p => `<tr><td><b>${p.name}</b></td><td data-l="Organization">${p.org}</td><td data-l="Registered on">${short(p.on)} ${D(p.on).getFullYear()}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${s === 'cancelled' ? 'All registrations were cancelled with the event.' : 'Nobody has registered yet.'}</p>`}</section>
+  <section><h2>Details</h2>${seats(e)}<div style="height:20px"></div>${facts([['Active registrations', n], ['Capacity', e.cap], ['Venue', esc(e.venue)], ['Category', e.cat]])}</section></div>`; }
+const done = c => (t, gone) => gone ? go('organizer-events.html', t) : again(c)(t);
+const ready = c => document.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => Dialogs[b.dataset.act](c.ev, done(c)); });
+const st = (label, ev, more = {}) => ({ label, ev, view, ready, ...more }), dlg = (label, ev, act) => st(label, ev, { ready: c => { ready(c); Dialogs[act](c.ev, done(c)); } });
+screen({ title: 'Event details', role: 'organizer', nav: 'events', pick: status, states: {
+  upcoming: st('Upcoming', 'summit'), ongoing: st('Ongoing', 'bookswap'), full: st('Full', 'openmic'), completed: st('Completed', 'alumni'), cancelled: st('Cancelled', 'poster'), long: st('Several days, very long names', 'conference'), none: st('No registrations yet', 'firstaid'),
+  saved: st('Success message', 'summit', { say: ['ok', 'Changes saved.'] }), loading: { label: 'Loading', view: () => backTo('organizer-events.html', 'Back to my events') + skel(10, 'Loading event', 1) },
+  error: { label: 'Error', view: () => backTo('organizer-events.html', 'Back to my events') + empty('alert', 'This event didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#upcoming', kind: 'second' })).replace(/h2>/g, 'h1>') },
+  cancel: dlg('Dialog D1: cancel event', 'startup', 'cancelEvent'), delete: dlg('Dialog D2: delete event', 'firstaid', 'deleteEvent'), blocked: dlg('Delete refused', 'summit', 'deleteEvent')
+} });
+</script></body></html>

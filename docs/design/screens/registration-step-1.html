@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Registration, personal | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script><script src="../js/registration.js"></script>
+<script>
+// S11 Registration, step 1 of 3
+const { st } = formStep(1), back = h => `<div class="wrap">${backTo('discover-events.html', 'All events')}<h1>Register</h1>${h}</div>`;
+screen({ title: 'Registration', role: 'participant', nav: 'browse', guard: guardStep(1), pick: () => 'normal', states: { normal: st('Normal, prefilled'), errors: st('Validation errors', () => ({ email: ME.participant.email, name: '', phone: '98765' }), '', 1), direct: st('Sent back from a later step', null, note('info', 'Start here. The step you opened needs these details first.')),
+  loading: { label: 'Loading', view: () => back(skel(8, 'Loading event')) }, error: { label: 'Error', view: () => back(empty('alert', 'This event didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#normal', kind: 'second' }))) } } });
+</script></body></html>
