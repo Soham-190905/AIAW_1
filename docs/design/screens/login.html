@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Login | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+const PHOTO = slot({ id: 'login', alt: 'A brick terrace with string lights at dusk' }, '');
+const page = body => `<div class="login"><form novalidate><div class="brand">Event Portal</div>${body}</form>${PHOTO}</div>`;
+const roles = (v, err) => `<fieldset class="roles" ${err.role ? 'aria-describedby="role-e"' : ''}><legend class="legend-t">I am a</legend>${[['participant', 'Participant', 'Find events and register'], ['organizer', 'Organizer', 'Create and run your events']].map(([k, a, b], i) => `<label class="role"><input type="radio" name="role" id="role${i ? '-' + k : ''}" value="${k}" ${v.role === k ? 'checked' : ''}><span><b>${a}</b><br><span class="muted">${b}</span></span></label>`).join('')}</fieldset>${err.role ? `<p class="err" id="role-e">${I('alert')}${err.role}</p>` : ''}`;
+
+// S01 Login (/login). Any password of 8 or more characters works in this prototype.
+const view = (v, err = {}, top = '') => page(`<h1>Log in</h1>${top}${errSummary(err)}${field({ id: 'email', label: 'Email', type: 'email', attrs: 'autocomplete="email"' }, v, err)}${field({ id: 'password', label: 'Password', type: 'password', attrs: 'autocomplete="current-password"' }, {}, err)}<button class="btn" type="submit">Log in</button><p>New here? <a href="signup.html">Create an account</a></p>`);
+const draw = (v, err, top) => { document.getElementById('main').innerHTML = view(v, err, top); wire(); };
+const WRONG = note('bad', 'Invalid email or password');
+function wire() { const form = document.querySelector('form'); form.onsubmit = e => { e.preventDefault(); const v = readForm(form), err = {};
+  if (!EMAIL.test(v.email)) err.email = 'Enter an email like name@example.com';
+  if (!v.password) err.password = 'Enter your password';
+  if (Object.keys(err).length) { draw(v, err); document.querySelector('.err-summary').focus(); return; }
+  busy(form.querySelector('.btn'), 'Logging in', () => v.password.length < 8 ? draw(v, {}, WRONG) : go(v.email.toLowerCase() === ME.organizer.email ? 'organizer-dashboard.html' : 'discover-events.html')); }; }
+const me = { email: ME.participant.email };
+const st = (label, v, err, top) => ({ label, view: () => view(v, err, top), ready: wire });
+screen({ title: 'Login', states: {
+  normal: st('Normal', me), errors: st('Validation errors', { email: 'participant1.demo.test' }, { email: 'Enter an email like name@example.com', password: 'Enter your password' }),
+  wrong: st('Wrong email or password', me, {}, WRONG),
+  redirected: st('Sent here from a protected page', me, {}, note('info', 'Log in to open that page. You’ll go straight to it afterwards.')),
+  expired: st('Session expired', me, {}, note('info', 'Your session has expired. Log in again to continue.')),
+  loggedout: st('Logged out', {}, {}, note('ok', 'You’re logged out.')),
+  limited: st('Too many attempts', me, {}, note('bad', 'Too many attempts. Wait a minute, then try again.')),
+  failed: st('Server error', me, {}, note('bad', 'We couldn’t log you in. Check your connection, then try again.'))
+} });
+</script></body></html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Browse events | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S09 Event list (/events), for both roles. Organizers see it read-only.
+const to = (e, org) => org ? `event-details.html#o-${e.id}` : `event-details.html#e-${e.id}`;
+const time = e => e.start.slice(11) + ' to ' + e.end.slice(11);
+const card = org => e => `<article class="card">${slot(e, 'r-3x2')}<div class="top">${dateBlock(e, multi(e) ? `${under(e)}<br>${time(e)}` : `${under(e)}<br>${time(e)}`)}<span class="cat">${e.cat}</span></div><h3><a href="${to(e, org)}">${esc(e.name)}</a></h3><p class="muted">${esc(e.venue)}</p>${badges(e)}${seats(e)}</article>`;
+const feature = org => { const e = allEvents().filter(x => status(x) === 'upcoming' && !isFull(x)).sort(cmp(x => x.start))[0]; return `<h1 class="sr">Browse events</h1><article class="slim on-teal"><div class="say"><div><span class="flag">Next up</span><h2>${esc(e.name)}</h2><p>${when(e)}. ${esc(e.venue)}. ${left(e)} of ${e.cap} seats left.</p></div><a class="btn on-dark" href="${to(e, org)}">View event<span class="sr">: ${esc(e.name)}</span></a></div>${slot(e, '')}</article>`; };
+let list;
+const view = c => feature(c.role === 'organizer' || c.key === 'organizer') + '<div class="wrap"><section><h2>All events</h2><div id="list"></div></section></div>';
+const ready = c => { const org = c.role === 'organizer'; list = lister({ root: document.getElementById('list'), items: allEvents, noun: 'events', per: 12, sizes: [6, 12, 24], searchLabel: 'Search by name, venue or description', text: e => [e.name, e.venue, e.desc].join(' '),
+  filters: [{ id: 'cat', label: 'Category', options: CATS.map(x => [x, x]), test: (e, v) => e.cat === v }, { id: 'status', label: 'Status', start: ['upcoming', 'ongoing'], options: ['upcoming', 'ongoing', 'completed', 'cancelled'].map(v => [v, BADGE[v][1]]), test: (e, v) => status(e) === v }, { id: 'dates', label: 'Dates', type: 'dates' }],
+  sorts: [...both('date', 'Start date, soonest first', 'Start date, latest first', e => e.start), ...both('name', 'Name, A to Z', 'Name, Z to A', e => e.name), ...both('cap', 'Capacity, smallest first', 'Capacity, largest first', e => e.cap)],
+  render: rows => `<div class="cards">${rows.map(card(org)).join('')}</div>` }); };
+const only = html => `<div class="wrap">${head('Browse events')}${html}</div>`;
+screen({ title: 'Browse events', role: 'participant', nav: 'browse', states: {
+  normal: { label: 'Participant', view, ready }, organizer: { label: 'Organizer, read-only', role: 'organizer', view, ready }, loading: { label: 'Loading', view: () => only(skel(10, 'Loading events')) },
+  empty: { label: 'No events', view: () => only(empty('cal', 'No events yet', 'New events will appear here as soon as an organizer adds them.')) }, nomatch: { label: 'No matches', view, ready: c => { ready(c); list.search('marathon'); } },
+  error: { label: 'Error', view: () => only(empty('alert', 'Events didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#normal', kind: 'second' }))) }
+} });
+</script></body></html>

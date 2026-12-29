@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Participants | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S08 Participant list (/organizer/events/:id/registrations)
+let list, shown = [];
+const TABS = [['all', 'All', () => true], ['active', 'Active', p => p.st === 'active'], ['cancelled', 'Cancelled', p => p.st === 'cancelled']];
+const day = d => `${short(d)} ${D(d).getFullYear()}`;
+const intro = e => backTo(`organizer-event-details.html#e-${e.id}`, 'Back to event') + head('Participants', '', btn('Export CSV', { kind: 'second', icon: 'file', attrs: 'id="csv"' })) + `<div class="row"><span class="date" style="font-size:2.75rem">${short(e.start)}</span><div><b>${esc(e.name)}</b><div class="row" style="gap:8px">${badges(e)}<span class="muted">${active(e)} of ${e.cap} seats taken</span></div></div></div>`;
+const view = c => intro(c.ev) + '<p class="hint" id="csv-why">Export CSV includes everyone who matches your search and filter, on every page.</p><div id="list"></div>';
+const EMPTY = { all: ['people', 'No registrations yet', 'People who register will be listed here.'], active: ['people', 'No active registrations', 'People with a seat will be listed here.'], cancelled: ['people', 'No cancelled registrations', 'Registrations you cancel will be listed here.'] };
+const ready = (tab, then) => c => { const e = c.ev, root = document.getElementById('list'), done = again(c);
+  const act = p => p.st === 'active' && isOpen(e) ? `<button class="btn second neg" data-who="${p.email}" aria-label="Cancel registration of ${p.name}">Cancel</button>` : '';
+  list = lister({ root, items: () => people(e), noun: 'registrations', per: 12, searchLabel: 'Search by name or email', text: p => p.name + ' ' + p.email,
+    tabs: { label: 'Registration status', start: tab || store.tab?.[e.id] || 'all', list: TABS, empty: t => EMPTY[t] }, onTab: (t, hit) => { shown = hit; (store.tab ||= {})[e.id] = t; save(); const none = !hit.length; document.getElementById('csv').disabled = none; document.getElementById('csv').setAttribute('aria-describedby', 'csv-why'); document.getElementById('csv-why').textContent = none ? 'There is nobody to export.' : 'Export CSV includes everyone who matches your search and filter, on every page.'; },
+    sorts: [...both('on', 'Registered, earliest first', 'Registered, latest first', p => p.on), ...both('name', 'Name, A to Z', 'Name, Z to A', p => p.name)],
+    render: (rows, s) => `<table class="table regs"><thead><tr>${th('name', 'Name', s)}<th scope="col">Contact</th><th scope="col">Organization</th>${th('on', 'Registered', s)}<th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>${rows.map(p => `<tr><td><b>${p.name}</b></td><td data-l="Contact"><span>${p.email}<br><span class="muted small">${p.phone}</span></span></td><td data-l="Organization"><span>${p.org}<br><span class="muted small">${p.job}</span></span></td><td data-l="Registered">${day(p.on)}</td><td data-l="Status"><span>${regBadge(p.st)}${p.off ? `<span class="why">on ${day(p.off)}</span>` : ''}</span></td><td class="acts"><div class="act-row">${act(p)}</div></td></tr>`).join('')}</tbody></table>` });
+  root.addEventListener('click', x => { const b = x.target.closest('[data-who]'); if (b) Dialogs.cancelPerson(e, people(e).find(p => p.email === b.dataset.who), done); });
+  document.getElementById('csv').onclick = () => notify(`Exported ${plural(shown.length, 'registration')} for ${e.name}.`);
+  then?.(c, done); };
+const st = (label, ev, tab, more = {}, then) => ({ label, ev, view, ready: ready(tab, then), ...more });
+screen({ title: 'Participants', role: 'organizer', nav: 'events', pick: () => 'all', states: {
+  all: st('All', 'startup', 'all'), active: st('Active', 'startup', 'active'), cancelled: st('Cancelled', 'startup', 'cancelled'), none: st('No registrations', 'firstaid', 'all'), past: st('Completed event, nothing to cancel', 'alumni', 'all'), eventoff: st('Cancelled event', 'poster', 'all'), nomatch: st('No matches', 'summit', 'all', {}, () => list.search('zoya')),
+  loading: { label: 'Loading', view: () => intro(base('startup')) + skel(10, 'Loading participants') }, error: { label: 'Error', view: () => intro(base('startup')) + empty('alert', 'Participants didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#all', kind: 'second' })) },
+  exported: st('Export success', 'startup', 'all', { say: ['ok', 'Exported 67 registrations for Startup Weekend.'] }), exportfailed: st('Export failed', 'startup', 'all', { say: ['bad', 'The file wasn’t created. Try again.'] }), done: st('Success message', 'startup', 'all', { say: ['ok', 'Registration cancelled. The seat is free again.'] }),
+  failed: st('Error message', 'startup', 'all', { say: ['bad', 'The registration wasn’t cancelled. Nothing has changed. Try again.'] }),
+  cancel: st('Dialog D3: cancel registration', 'startup', 'active', {}, (c, f) => Dialogs.cancelPerson(c.ev, people(c.ev).find(p => p.st === 'active'), f))
+} });
+</script></body></html>

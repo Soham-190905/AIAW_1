@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Event form | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S06 Create or edit an event (/organizer/events/new, /organizer/events/:id/edit)
+const FIELDS = ev => [{ id: 'name', label: 'Event name', wide: 1 }, { id: 'desc', label: 'Description', type: 'textarea', wide: 1, hint: '10 to 2,000 characters' }, { id: 'cat', label: 'Category', options: CATS }, { id: 'venue', label: 'Venue', hint: 'Write “Online” for a virtual event' },
+  { id: 'sd', label: 'Start date', type: 'date', readonly: on(ev), hint: on(ev) ? 'Locked, because the event has started' : '' }, { id: 'st', label: 'Start time', type: 'time', readonly: on(ev) }, { id: 'ed', label: 'End date', type: 'date' }, { id: 'et', label: 'End time', type: 'time' },
+  { id: 'cap', label: 'Capacity', attrs: 'inputmode="numeric"', hint: ev && active(ev) ? `${plural(active(ev), 'active registration')}, so ${active(ev)} or more` : 'Number of seats, from 1 to 100,000' }];
+const on = ev => !!ev && status(ev) === 'ongoing';
+const NAMES = { cat: 'Choose a category', sd: 'Enter a start date', st: 'Enter a start time', ed: 'Enter an end date', et: 'Enter an end time' };
+const values = e => ({ name: e.name, desc: e.desc, cat: e.cat, venue: e.venue, sd: e.start.slice(0, 10), st: e.start.slice(11), ed: e.end.slice(0, 10), et: e.end.slice(11), cap: e.cap });
+const blank = {};
+function check(v, ev) { const err = {}, s = v.sd + 'T' + v.st, e = v.ed + 'T' + v.et, n = ev ? active(ev) : 0, len = (k, a, b, t) => { const l = (v[k] || '').length; if (l < a || l > b) err[k] = l ? `${t} must be ${a} to ${b.toLocaleString('en')} characters` : `Enter ${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t.toLowerCase()}`; };
+  len('name', 3, 100, 'Event name'); len('desc', 10, 2000, 'Description'); if (!v.cat) err.cat = NAMES.cat; len('venue', 3, 200, 'Venue');
+  for (const k of ['sd', 'st', 'ed', 'et']) if (!v[k]) err[k] = NAMES[k];
+  if (!err.sd && !err.st && s <= NOW && (!ev || s !== ev.start)) err.sd = 'Choose a start in the future';
+  if (!err.sd && !err.st && !err.ed && !err.et && e <= s) err.ed = 'The end must be after the start';
+  if (!/^[1-9]\d*$/.test(v.cap || '') || +v.cap > 100000) err.cap = 'Enter a whole number from 1 to 100,000';
+  else if (+v.cap < n) err.cap = `${n === 1 ? '1 person is' : n + ' people are'} registered. Set capacity to ${n} or more.`;
+  return err; }
+const back = ev => ev ? `organizer-event-details.html#e-${ev.id}` : 'organizer-events.html';
+const view = (ev, v, err = {}, top = '') => backTo(back(ev), ev ? 'Back to event' : 'Back to my events') + head(ev ? 'Edit event' : 'Create event') + top + errSummary(err)
+  + `<form novalidate style="display:grid;gap:32px;max-width:860px"><p class="hint">All fields are required.</p><div class="form">${FIELDS(ev).map(f => field(f, v, err)).join('')}</div><div class="row"><button class="btn" type="submit">${ev ? 'Save changes' : 'Create event'}</button>${btn(ev ? 'Discard changes' : 'Discard', { kind: 'second', to: back(ev) })}</div></form>`;
+function wire(ev) { const form = document.querySelector('form');
+  form.onsubmit = e => { e.preventDefault(); const v = readForm(form), err = check({ ...v, cap: String(v.cap) }, ev);
+    if (Object.keys(err).length) { document.getElementById('main').innerHTML = view(ev, v, err); wire(ev); document.querySelector('.err-summary').focus(); return; }
+    const start = v.sd + 'T' + v.st, end = v.ed + 'T' + v.et;
+    busy(form.querySelector('.btn'), 'Saving', () => { const id = ev ? ev.id : 'new' + (Object.keys(store.edits).length + 1);
+      store.edits[id] = { name: v.name, desc: v.desc, cat: v.cat, venue: v.venue, start, end, cap: +v.cap }; save(); go(`organizer-event-details.html#e-${id}`, ev ? 'Changes saved.' : 'Event created.'); }); }; }
+const st = (label, id, over, x = {}) => ({ label, ev: id, view: c => { const v = { ...(c.ev ? values(c.ev) : blank), ...over }; return view(c.ev, v, x.check ? check({ ...v, cap: String(v.cap) }, c.ev) : {}, x.top); }, ready: c => { wire(c.ev); x.ready?.(c); }, nav: id ? 'events' : 'create' });
+screen({ title: 'Event form', role: 'organizer', nav: 'events', guard: e => isOpen(e) ? '' : back(e), pick: () => 'edit', states: {
+  create: st('Create', null, {}), edit: st('Edit, prefilled', 'summit', {}), ongoing: st('Edit an ongoing event', 'bookswap', {}),
+  errors: st('Validation errors', null, { name: 'Hi', venue: 'Innovation Hub', sd: '2027-04-17', st: '18:00', ed: '2027-04-17', et: '09:00', cap: '0' }, { check: 1 }),
+  capacity: st('Capacity too low', 'data', { cap: '15' }, { check: 1 }), saving: st('Saving', 'summit', {}, { ready: () => busy(document.querySelector('form .btn'), 'Saving', () => {}) }),
+  failed: st('Save failed', 'summit', { venue: 'Main Auditorium and Foyer' }, { top: note('bad', 'The event wasn’t saved. Everything you typed is still here. Try again.') }), closed: st('Can no longer be edited', 'summit', {}, { top: note('bad', 'This event has been cancelled or has ended since you opened it, so your changes weren’t saved.') }),
+  loading: { label: 'Edit, loading', view: () => backTo('organizer-events.html', 'Back to my events') + head('Edit event') + skel(8, 'Loading event') },
+  error: { label: 'Edit, event didn’t load', view: () => backTo('organizer-events.html', 'Back to my events') + head('Edit event') + empty('alert', 'This event didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#edit', kind: 'second' })) }
+} });
+</script></body></html>

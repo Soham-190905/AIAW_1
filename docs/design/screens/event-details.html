@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Event details | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S10 Event details (/events/:id). Register is disabled, with the reason, whenever the participant can't register (SPEC 4.3).
+const other = btn('Find another event', { to: 'discover-events.html', kind: 'second' }), noReg = why => `<button class="btn" disabled aria-describedby="why">Register</button><p id="why">${why}</p>`;
+const go2 = e => btn('Register', { to: `registration-step-1.html#e-${e.id}` });
+const PANEL = {
+  open: e => `<h2>${plural(left(e), 'seat')} left</h2>${seats(e)}${go2(e)}<p class="hint">Takes about a minute, in three steps.</p>`,
+  again: e => `<h2>${plural(left(e), 'seat')} left</h2>${note('info', 'The organizer cancelled your earlier registration. You can register again.')}${seats(e)}${go2(e)}`,
+  registered: e => `<h2>You’re registered</h2><div>${regBadge('active')}</div>${seats(e)}${noReg('You already have a seat at this event.')}<p class="hint">Can’t come? Ask the organizer, ${ORGANIZER[e.owner]}, to cancel your registration.</p>`,
+  full: e => `<h2>This event is full</h2>${seats(e)}${noReg('A seat may become free if a registration is cancelled.')}${other}`,
+  ongoing: e => `<h2>Registration is closed</h2>${noReg('This event has already started.')}${other}`,
+  completed: e => `<h2>This event has ended</h2>${myReg(e)?.st === 'active' ? '<p>You were registered.</p>' : ''}${noReg('Registration is closed.')}${other}`,
+  cancelled: e => `<h2>This event was cancelled</h2>${e.reason ? `<p>Reason: ${esc(e.reason)}</p>` : ''}${noReg('It will not take place.')}${other}`,
+  organizer: e => `<h2>${isOpen(e) ? `${plural(left(e), 'seat')} left` : 'Seats'}</h2>${seats(e)}<p>This event belongs to ${ORGANIZER[e.owner]}. You can view it, but not change it.</p>`
+};
+const view = c => { const e = c.ev, org = c.role === 'organizer', k = org ? 'organizer' : blocked(e) || (myReg(e) ? 'again' : 'open'); return `<div class="banner on-teal"><div class="say">${backTo(org ? 'discover-events.html#organizer' : 'discover-events.html', 'All events')}${dateBlock(e, when(e))}<h1>${esc(e.name)}</h1>${badges(e)}</div>${slot(e, '')}</div>
+  <div class="wrap"><div class="split"><section><h2>About this event</h2><p style="max-width:62ch;margin-bottom:32px">${esc(e.desc)}</p>${facts([['Date', when(e)], ['Venue', esc(e.venue)], ['Category', e.cat], ['Organizer', ORGANIZER[e.owner]], ['Seats', e.cap]])}</section><aside class="panel ${k}" aria-label="Registration">${PANEL[k](e)}</aside></div></div>${k === 'open' || k === 'again' ? `<div class="reg-bar"><b>${plural(left(e), 'seat')} left</b>${go2(e)}</div>` : ''}`; };
+const st = (label, ev, more) => ({ label, ev, view, ...more });
+screen({ title: 'Event details', role: 'participant', nav: 'browse', pick: e => blocked(e) || (myReg(e) ? 'again' : 'open'), states: {
+  open: st('Open', 'summit'), registered: st('Registered', 'photo'), again: st('Registration cancelled by the organizer', 'startup'), full: st('Full', 'chess'), ongoing: st('Ongoing, registration closed', 'bookswap'), completed: st('Completed', 'robotics'), cancelled: st('Cancelled, with reason', 'poster'),
+  organizer: st('Organizer, another organizer’s event', 'garden', { role: 'organizer' }), long: st('Several days, very long names', 'conference'), loading: { label: 'Loading', view: () => `<div class="wrap">${skel(10, 'Loading event', 1)}</div>` },
+  error: { label: 'Error', view: () => `<div class="wrap">${empty('alert', 'This event didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#open', kind: 'second' })).replace(/h2>/g, 'h1>')}</div>` }
+} });
+</script></body></html>

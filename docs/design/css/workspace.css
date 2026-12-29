@@ -1,0 +1,28 @@
+/* The style guide page itself. Not part of the portal. */
+html{scroll-padding-top:72px}
+.band{padding:clamp(40px,6vw,80px) max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto}
+.tint{background:var(--mist)}
+.hero{background:var(--teal);color:#fff;display:grid;grid-template-columns:1fr minmax(0,42%);min-height:min(680px,86vh)}
+.hero{position:relative}.hero>.photo{position:absolute;right:0;top:0;width:42%;height:100%;object-position:80% 50%}
+.hero .say{padding:clamp(28px,5vw,72px) max(5vw,16px);display:flex;flex-direction:column;justify-content:space-between;gap:var(--s6)}
+.hero .date{font-size:var(--t-date)}
+.hero .date small{color:#fff;font-size:1.125rem;margin-top:16px}
+.hero p{max-width:52ch}
+.toc{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);overflow-x:auto;padding-inline:max(5vw,16px)}
+.toc div{display:flex;gap:var(--s5);max-width:1240px;margin:auto}
+.toc a{flex:none;display:flex;align-items:center;min-height:52px;font-weight:600;text-decoration:none;color:var(--ink)}.toc a:hover{color:var(--teal)}
+.lead{max-width:66ch;margin:var(--s3) 0 var(--s6)}
+.sub{margin:var(--s7) 0 var(--s4)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.sw{min-height:150px;padding:var(--s4);display:flex;flex-direction:column;justify-content:end;font-size:var(--t-small)}
+.sw b{font-size:1rem}
+.scroll{overflow-x:auto}
+.spec{display:grid;gap:var(--s5)}
+.spec>div{display:grid;grid-template-columns:minmax(0,170px) 1fr;gap:var(--s5);align-items:baseline;border-top:1px solid var(--line);padding-top:var(--s4)}
+.space{display:flex;flex-wrap:wrap;gap:var(--s5);align-items:end}.space i{display:block;background:var(--teal);margin-bottom:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--s6) var(--s7)}
+.frame{border:1px solid var(--line);background:var(--paper)}
+.shell{display:flex;min-height:430px}.shell .main{flex:1;padding:var(--s5);display:grid;gap:var(--s5);align-content:start}
+.phone-only{display:none}
+@media(max-width:767px){.hero{grid-template-columns:1fr;min-height:0}.hero>.photo{position:static;width:100%;height:auto;aspect-ratio:3/2}.spec>div{grid-template-columns:1fr;gap:var(--s2)}.shell .side,.topbar nav{display:none}.phone-only{display:inline-grid}.topbar{padding:0 var(--s4)}.topbar .phone-only{margin-left:auto}}
