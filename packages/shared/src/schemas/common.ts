@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const DEFAULT_PAGE_SIZE = 12;
 export const MAX_PAGE_SIZE = 100;
+/** As long as the longest searched column. SQL Server fails on much longer texts. */
+export const MAX_SEARCH_LENGTH = 255;
 
 /** Values come from the URL as text, so they are converted to numbers. */
 export const pagingSchema = z.object({
