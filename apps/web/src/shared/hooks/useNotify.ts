@@ -4,18 +4,16 @@ import type { VariantType } from 'notistack';
 export function useNotify() {
   const { enqueueSnackbar } = useSnackbar();
 
+  function notify(message: string, variant: VariantType = 'default') {
+    const isError = variant === 'error';
+    // Errors stay until they are closed, so nobody misses them. The same error is shown only once.
+    enqueueSnackbar(message, { variant, persist: isError, preventDuplicate: isError });
+  }
+
   return {
-    notify(message: string, variant: VariantType = 'default') {
-      enqueueSnackbar(message, { variant });
-    },
-    success(message: string) {
-      enqueueSnackbar(message, { variant: 'success' });
-    },
-    error(message: string) {
-      enqueueSnackbar(message, { variant: 'error' });
-    },
-    info(message: string) {
-      enqueueSnackbar(message, { variant: 'info' });
-    },
+    notify,
+    success: (message: string) => notify(message, 'success'),
+    error: (message: string) => notify(message, 'error'),
+    info: (message: string) => notify(message, 'info'),
   };
 }
