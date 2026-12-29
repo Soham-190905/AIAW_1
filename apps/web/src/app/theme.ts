@@ -34,6 +34,8 @@ export const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        // Always there, so the page doesn't move sideways when a list gets shorter.
+        html: { overflowY: 'scroll' },
         '@media (prefers-reduced-motion: reduce)': {
           '*, *::before, *::after': {
             animation: 'none !important',

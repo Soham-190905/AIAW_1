@@ -12,12 +12,21 @@ import {
 import dayjs from 'dayjs';
 import { RegistrationStatusChip } from '../../shared/components';
 
-const COLUMNS = ['Name', 'Contact', 'Organization', 'Registered', 'Status'];
+/** Columns without a width share the rest equally. */
+const COLUMNS: { label: string; width?: number | string }[] = [
+  { label: 'Name' },
+  { label: 'Contact', width: '24%' },
+  { label: 'Organization' },
+  { label: 'Registered', width: 104 },
+  { label: 'Status', width: 132 },
+];
 
 const formatDate = (date: IsoDateTime) => dayjs(date).format('D MMM YYYY');
 
 /** On small screens every row becomes a block, and every value shows the name of its column. */
 const responsive: SxProps<Theme> = (theme) => ({
+  // Fixed, so the columns don't move when other rows are shown.
+  tableLayout: 'fixed',
   '& td, & th': { px: 1 },
   '& td': { overflowWrap: 'anywhere' },
   '& th': { whiteSpace: 'nowrap' },
@@ -39,8 +48,10 @@ export function ParticipantTable({ registrations }: { registrations: Registratio
     <Table aria-label="Participants" sx={responsive}>
       <TableHead>
         <TableRow>
-          {COLUMNS.map((column) => (
-            <TableCell key={column}>{column}</TableCell>
+          {COLUMNS.map(({ label, width }) => (
+            <TableCell key={label} sx={{ width }}>
+              {label}
+            </TableCell>
           ))}
         </TableRow>
       </TableHead>

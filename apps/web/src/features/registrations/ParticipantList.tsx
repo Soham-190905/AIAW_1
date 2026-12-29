@@ -8,6 +8,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Navigate } from 'react-router';
 import { ApiError, queryKeys } from '../../shared/api';
 import { EmptyState, ErrorState, LoadingState, Pagination } from '../../shared/components';
+import { useDebounce } from '../../shared/hooks/useDebounce';
 import { ParticipantFilters } from './ParticipantFilters';
 import { ParticipantTable } from './ParticipantTable';
 import { fetchRegistrations } from './registrationsApi';
@@ -50,6 +51,9 @@ function Results({ eventId, filters, onPageChange, onClearSearch }: ResultsProps
     retry: false,
   });
 
+  // Only when loading takes longer, otherwise the list blinks on every change.
+  const isSlow = useDebounce(isPlaceholderData, 300) && isPlaceholderData;
+
   // Another organizer's event: trying again would not help.
   if (error instanceof ApiError && error.code === 'FORBIDDEN')
     return <Navigate to="/403" replace />;
@@ -70,7 +74,7 @@ function Results({ eventId, filters, onPageChange, onClearSearch }: ResultsProps
     );
   }
   return (
-    <Box aria-busy={isPlaceholderData} sx={{ opacity: isPlaceholderData ? 0.6 : 1 }}>
+    <Box aria-busy={isPlaceholderData} sx={{ opacity: isSlow ? 0.6 : 1 }}>
       <ParticipantTable registrations={data.data} />
       <Typography role="status" variant="body2" color="textSecondary" sx={{ mt: 2 }}>
         {describeRange(data.meta, data.data.length)}

@@ -31,6 +31,7 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Font | Schibsted Grotesk, loaded from Google Fonts | It is the font of the design. Without internet, a system font appears | Decided |
 | Navigation | Organizers have a sidebar, everyone else a bar at the top. Small screens have a drawer. The links are in `apps/web/src/app/navigation.ts` | As in the design. T11 can filter the links by role in one place | Decided |
 | Messages | Use `useNotify`. Messages appear at the top, errors stay until they are closed, others disappear after about 5 seconds | Nobody misses an error. In the design, all messages stay and push the page down | Decided |
+| Scrollbar | The page always shows a scrollbar, also when everything fits | Otherwise the page moves sideways when a list gets shorter | Decided |
 | Status labels | `StatusChip` for events, `RegistrationStatusChip` for registrations. A cancelled event is red, a cancelled registration is blue-grey | SPEC section 6: never by colour alone, so they have a word, an icon and a colour | Decided |
 | Confirmation dialogs | Use `destructive` in `ConfirmationDialog` when something is cancelled or deleted | The design shows these buttons in red | Decided |
 
