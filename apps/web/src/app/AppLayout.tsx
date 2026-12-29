@@ -77,7 +77,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             )}
             {user && !hasSidebar && (
               <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1 }}>
-                <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 200 }}>
+                <Typography variant="body2" color="textSecondary" noWrap sx={{ maxWidth: 200 }}>
                   {user.name}
                 </Typography>
                 <Button color="inherit" onClick={handleLogout}>
