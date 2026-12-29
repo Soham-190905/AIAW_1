@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Registered | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S15 Confirmation after registering
+const view = c => { const e = c.ev; return `<div class="banner on-teal"><div class="say"><h1>You’re registered!</h1>${dateBlock(e, when(e))}<h2>${esc(e.name)}</h2><p>${esc(e.venue)}</p><div class="row">${more('cal', 'Add to calendar', '', `<a href="${esc(gcal(e))}" target="_blank" rel="noopener">Google Calendar<span class="sr"> (opens in a new tab)</span></a><a href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics(e))}" download="${e.id}.ics">Outlook or Apple (.ics file)</a>`)}<a class="on-teal-link" href="event-details.html#e-${e.id}">View this event</a><a class="on-teal-link" href="discover-events.html">Browse more events</a></div></div>${slot(e, '')}</div>
+  <div class="wrap"><div class="split"><section><h2>What happens next</h2><p style="max-width:60ch">Your seat is reserved. We don’t send an email, so add the event to your calendar or note the date. If you can’t come, ask the organizer, ${ORGANIZER[e.owner]}, to cancel your registration.</p></section><section><h2>Seats</h2>${seats(e)}</section></div></div>`; };
+screen({ title: 'Registered', role: 'participant', nav: 'browse', pick: () => 'registered', states: { registered: { label: 'Registered', ev: 'summit', view } } });
+</script></body></html>

@@ -13,6 +13,8 @@ type ConfirmationDialogProps = {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** For actions that take something away: the confirm button is red. */
+  destructive?: boolean;
   loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -24,6 +26,7 @@ export function ConfirmationDialog({
   message,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
+  destructive = false,
   loading = false,
   onConfirm,
   onCancel,
@@ -42,7 +45,12 @@ export function ConfirmationDialog({
         <Button onClick={onCancel} disabled={loading}>
           {cancelLabel}
         </Button>
-        <Button onClick={onConfirm} disabled={loading} variant="contained">
+        <Button
+          onClick={onConfirm}
+          disabled={loading}
+          variant="contained"
+          color={destructive ? 'error' : 'primary'}
+        >
           {confirmLabel}
         </Button>
       </DialogActions>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Registration, professional | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script><script src="../js/registration.js"></script>
+<script>
+// S12 Registration, step 2 of 3
+const { st } = formStep(2);
+screen({ title: 'Registration', role: 'participant', nav: 'browse', guard: guardStep(2), pick: () => 'normal', states: { normal: st('Normal, prefilled'), errors: st('Validation errors', () => ({}), '', 1) } });
+</script></body></html>

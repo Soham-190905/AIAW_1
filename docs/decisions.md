@@ -1,0 +1,57 @@
+# Decisions
+
+Choices we made while building that the other documents don't cover. Read the general part and your own task before you start, so that we all build the same way.
+
+**This file doesn't replace the other documents.** If it disagrees with [SPEC.md](SPEC.md) or [api-contract.md](api-contract.md), those win: ask the team, then correct this file.
+
+## How to add a decision
+
+- Add it in the pull request of your task, under the heading of that task.
+- Write down only what affects someone else or could be done in two ways. Not every detail of the code.
+- **Decided** means: follow it. **Proposed** means: the team hasn't agreed yet, so don't build on it.
+- If a decision changes, edit its row and tell the people it affects.
+
+## For everyone
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Text search in the API | Escape `%`, `_` and `[` before a Prisma `contains`. Example: `escapeWildcards` in `registrations.repository.ts` | SQL Server reads them as wildcards and Prisma doesn't escape them. Searching for `_` found everyone | Decided in T10. **Also needed in T13** |
+| Length of a search | At most 255 characters (`MAX_SEARCH_LENGTH`), checked in the shared schema. Longer gives `400` | A text of about 4000 characters caused a database error (`500`) | Decided in T10. **Also needed in T13** |
+| Order of lists | Always add the ID as the last sorting | Otherwise rows with the same value can appear on two pages | Decided in S11 |
+| Pages in the web app | A small file in `pages/`, with its parts in `features/<area>/` | T6 did it this way, and `router.tsx` rarely has to change | Decided in T6 |
+
+## Shared UI (M5)
+
+The [design](design/README.md) shows how the pages should look. Where the app does something else on purpose, it is listed here.
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Look | The colours, font and corners of the design are in the MUI theme, `apps/web/src/app/theme.ts` | One place changes every page | Decided |
+| Colours in your pages | Use theme colours such as `color="primary"`, not codes such as `#0b5a5c`. For grey text use `color="textSecondary"` in `Typography`: `text.secondary` does nothing there in our MUI version | Your page then follows the theme by itself | Decided |
+| Font | Schibsted Grotesk, loaded from Google Fonts | It is the font of the design. Without internet, a system font appears | Decided |
+| Navigation | Organizers have a sidebar, everyone else a bar at the top. Small screens have a drawer. The links are in `apps/web/src/app/navigation.ts` | As in the design. T11 can filter the links by role in one place | Decided |
+| Messages | Use `useNotify`. Messages appear at the top, errors stay until they are closed, others disappear after about 5 seconds | Nobody misses an error. In the design, all messages stay and push the page down | Decided |
+| Scrollbar | The page always shows a scrollbar, also when everything fits | Otherwise the page moves sideways when a list gets shorter | Decided |
+| Status labels | `StatusChip` for events, `RegistrationStatusChip` for registrations. A cancelled event is red, a cancelled registration is blue-grey | SPEC section 6: never by colour alone, so they have a word, an icon and a colour | Decided |
+| Confirmation dialogs | Use `destructive` in `ConfirmationDialog` when something is cancelled or deleted | The design shows these buttons in red | Decided |
+
+## T10 Participant list (M5)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Default order | Earliest registration first | The contract names no default, and the design shows this one | Decided |
+| Access | The role is checked first, then the event, then its owner. A participant gets `403` even if the event doesn't exist | The same check of the role for every organizer endpoint | Decided |
+| Pull requests | Two: first the API, then the screen | Keeps each one small enough to review | Decided |
+| Filters in the URL | Search, status, sorting and page are kept in the URL | They survive a refresh, as in the event list | Decided |
+| Numbers on the tabs | None, unlike the design | The API contract doesn't return these counts | Decided |
+| Cancel and Export CSV | Not in T10 | They belong to T15, which can reuse the filters in `registrations.repository.ts` | Decided |
+
+## T8 Event list and details (M3)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Dates, category names and seats | Use `eventDates`, `CATEGORY_LABELS` and `seatsLeft` from `features/events/eventText.ts` | Events read the same on every page | Decided. **Also useful in T7, T9 and T16** |
+| Event that doesn't exist | `fetchEvent` in `eventsApi.ts` returns `null`, not an error | The page says so at once. An error would be requested three more times first | Decided. **Also for T7 and T9** |
+| Reason for a disabled Register button | `registrationBlock.ts` gives the first that applies: cancelled, ended, started, already registered, full | One place for the rules of SPEC 4.3 in the web app. The API still checks them in T14 | Decided |
+| Order of the event list | All events, earliest start first, so past events come first | Status filter and sorting belong to T13 | Decided, until T13 |
+| Extras in the design | No photos, "Next up" banner or owner actions on these pages | The SPEC doesn't ask for them | Decided |

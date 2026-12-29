@@ -1,4 +1,5 @@
-import { TextField } from '@mui/material';
+import { InputAdornment, TextField } from '@mui/material';
+import { SearchIcon } from './icons';
 
 export function SearchField({
   value,
@@ -18,7 +19,16 @@ export function SearchField({
       placeholder={placeholder}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      slotProps={{ htmlInput: { 'aria-label': label } }}
+      slotProps={{
+        htmlInput: { 'aria-label': label },
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon />
+            </InputAdornment>
+          ),
+        },
+      }}
     />
   );
 }

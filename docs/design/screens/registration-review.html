@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Registration, review | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script><script src="../js/registration.js"></script>
+<script>
+// S14 Registration, step 3 of 3: review and confirm
+const ROWS = [['Full name', 'name', 1], ['Email', 'email', 0], ['Phone', 'phone', 1], ['Company or college', 'org', 2], ['Job title or year of study', 'job', 2]];
+// Sample wording. The team should replace it with an approved notice.
+const PRIVACY = e => `<dialog class="modal" id="privacy" aria-labelledby="privacy-h"><div class="modal-body"><h2 id="privacy-h">Privacy notice</h2><p><b>Who sees your details:</b> ${ORGANIZER[e.owner]}, who organizes this event.</p><p><b>What they see:</b> everything on this page.</p><p><b>What it’s for:</b> planning and running this event, and contacting you about it.</p><p class="hint">Sample wording, for the team to confirm.</p><div class="row"><button class="btn" data-close>Close</button></div></div></dialog>`;
+const view = (top = '', closed, bad) => c => { const e = c.ev, v = c.sample ? SAMPLE : draft(e), val = k => v[k];
+  return frame(e, 3, `<div class="main">${top}${bad ? errSummary({ consent: 'Tick the box to agree' }) : ''}<section><h2>Check your answers</h2><dl class="answers">${ROWS.map(([a, k, n]) => `<div><dt>${a}</dt><dd><span ${val(k) ? '' : 'class="muted"'}>${esc(val(k)) || 'Not provided'}</span>${closed || !n ? '' : `<a href="registration-step-${n}.html#e-${e.id}" aria-label="${val(k) ? 'Edit' : 'Add'} ${a.toLowerCase()}">${val(k) ? 'Edit' : 'Add'}</a>`}</dd></div>`).join('')}</dl></section>
+  ${closed ? `<div class="row">${btn('Find another event', { to: 'discover-events.html' })}</div>` : `<div class="field"><div class="consent ${bad ? 'bad' : ''}"><label class="check"><input type="checkbox" id="consent" aria-required="true" ${bad ? 'aria-invalid="true"' : ''} aria-describedby="${bad ? 'consent-e ' : ''}consent-h">I agree that the organizer can use these details to run the event.</label><p id="consent-h">They see your contact and professional details. <button type="button" class="linkish" data-open="privacy">Read the privacy notice</button></p></div>${bad ? `<p class="err" id="consent-e">${I('alert')}Tick the box to agree</p>` : ''}</div><div class="row"><button class="btn" id="yes">Confirm registration</button>${btn('Back', { kind: 'second', to: `registration-step-2.html#e-${e.id}` })}</div>`}</div>`) + PRIVACY(e); };
+const ready = c => { const b = document.getElementById('yes'); if (b) b.onclick = () => { if (!document.getElementById('consent').checked) { document.getElementById('main').innerHTML = view('', 0, 1)(c); ready(c); document.querySelector('.err-summary').focus(); return; }
+  busy(b, 'Sending', () => { setReg(c.ev, ME.participant.email, 'active'); delete store.answers[c.ev.id]; save(); location.href = `registration-success.html#e-${c.ev.id}`; }); }; };
+const st = (label, ev, top, closed, more) => ({ label, ev, view: view(top, closed), ready, ...more }), stop = t => note('bad', t);
+screen({ title: 'Registration', role: 'participant', nav: 'browse', guard: guardStep(3), pick: () => 'normal', states: {
+  normal: st('Normal', 'summit'), noconsent: { label: 'Consent missing', ev: 'summit', view: view('', 0, 1), ready }, submitting: st('Submitting', 'summit', '', 0, { ready: () => busy(document.getElementById('yes'), 'Sending', () => {}) }),
+  failed: st('Save failed', 'summit', stop('Your registration wasn’t saved. Your answers are still here. Try again.')), taken: st('Event just filled', 'chess', stop('Someone just took the last seat, so you’re not registered.'), 1), duplicate: st('Already registered', 'photo', stop('You’re already registered for this event.'), 1),
+  closed: st('Registration closed', 'bookswap', stop('This event is no longer open for registration, so you’re not registered.'), 1)
+} });
+</script></body></html>

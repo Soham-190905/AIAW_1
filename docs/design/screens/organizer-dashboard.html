@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dashboard | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S03 Dashboard (/dashboard). Everything comes from GET /dashboard: six numbers, one chart, the next five events.
+const create = btn('Create event', { to: 'event-form.html', icon: 'plus' });
+const intro = (sub = 'Your own events') => head('Dashboard', sub, create);
+const box = (title, html, more = '') => `<section><div class="page-head" style="margin-bottom:16px"><h2>${title}</h2>${more}</div>${html}</section>`;
+function view() {
+  const all = mine().sort(cmp(e => e.start)), by = s => all.filter(e => status(e) === s);
+  const stats = [['Total events', all.length], ['Upcoming', by('upcoming').length], ['Ongoing', by('ongoing').length], ['Completed', by('completed').length], ['Cancelled', by('cancelled').length], ['Active registrations', all.reduce((n, e) => n + active(e), 0)]];
+  const next = by('upcoming').slice(0, 5);
+  return intro() + `<dl class="totals many soft">${stats.map(([t, n]) => `<div><dt>${t}</dt><dd>${n}</dd></div>`).join('')}</dl>
+  ${box('Next events', next.length ? `<ol class="agenda">${next.map(e => `<li>${dateBlock(e)}<div><a href="organizer-event-details.html#e-${e.id}">${esc(e.name)}</a><div class="muted">${esc(e.venue)}</div></div>${seats(e)}</li>`).join('')}</ol>` : '<p class="muted">No upcoming events.</p>', '<a href="organizer-events.html">See all your events</a>')}
+  ${box('Registrations and capacity', seatChart(all))}`;
+}
+screen({ title: 'Dashboard', role: 'organizer', nav: 'dashboard', states: {
+  normal: { label: 'Normal', view },
+  loading: { label: 'Loading', view: () => intro() + skel(2, 'Loading totals') + ['Next events', 'Registrations and capacity'].map(t => box(t, skel(4, 'Loading ' + t.toLowerCase()))).join('') },
+  empty: { label: 'Empty', view: () => head('Dashboard') + empty('cal', 'No events yet', 'Create your first event and its numbers will appear here.', create) },
+  error: { label: 'Error', view: () => intro() + empty('alert', 'The dashboard didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#normal', kind: 'second' })) }
+} });
+</script></body></html>

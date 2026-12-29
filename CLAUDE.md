@@ -12,6 +12,7 @@ Event Management Portal: an MVP built by five people until 4 January 2027. It ru
 | Endpoints, data shapes, error codes | `docs/api-contract.md` |
 | When is a feature accepted? | `docs/acceptance-checklist.md` |
 | How do we work together? | `docs/team-guide.md` |
+| What did we already decide? | `docs/decisions.md` |
 
 If two files disagree or something is missing, ask the user. Don't guess.
 

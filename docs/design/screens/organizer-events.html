@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>My events | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+// S05 My events (/organizer/events)
+const create = btn('Create event', { to: 'event-form.html', icon: 'plus' });
+const intro = () => head('My events', 'Events you created', create);
+const row = e => { const s = status(e), kept = s === 'completed' && active(e), sr = `<span class="sr">: ${esc(e.name)}</span>`, act = (a, t) => `<button type="button" class="neg" data-act="${a}" data-id="${e.id}">${I(a === 'cancelEvent' ? 'x' : 'trash')}${t}${sr}</button>`;
+  const acts = kept ? '<span class="muted small">Has registrations, so it can’t be deleted</span>' : isOpen(e) ? `<a class="btn second" href="event-form.html#e-${e.id}">Edit<span class="sr"> ${esc(e.name)}</span></a>` + more(e.id, 'More', `actions for ${esc(e.name)}`, act('cancelEvent', 'Cancel event') + act('deleteEvent', 'Delete event')) : `<button type="button" class="btn second neg" data-act="deleteEvent" data-id="${e.id}">Delete<span class="sr"> ${esc(e.name)}</span></button>`;
+  return `<tr><td>${dateBlock(e)}</td><td><b><a href="organizer-event-details.html#e-${e.id}">${esc(e.name)}</a></b><div class="muted small">${esc(e.venue)}</div></td><td data-l="Status">${badges(e)}</td><td data-l="Registrations"><a href="registrations.html#e-${e.id}">${active(e)} of ${e.cap}<span class="sr"> seats, see participants of ${esc(e.name)}</span></a></td><td class="acts"><div class="act-row">${acts}</div></td></tr>`; };
+let list;
+function ready() { const root = document.getElementById('list');
+  list = lister({ root, items: mine, noun: 'events', per: 12, searchLabel: 'Search by name, venue or description', text: e => [e.name, e.venue, e.desc].join(' '),
+    hiddenBy: { id: 'status', values: ['completed', 'cancelled'], label: 'Show completed and cancelled' },
+    filters: [{ id: 'status', label: 'Status', start: ['upcoming', 'ongoing'], options: ['upcoming', 'ongoing', 'completed', 'cancelled'].map(v => [v, BADGE[v][1]]), test: (e, v) => status(e) === v }, { id: 'cat', label: 'Category', options: CATS.map(c => [c, c]), test: (e, v) => e.cat === v }],
+    sorts: [...both('date', 'Date, soonest first', 'Date, latest first', e => e.start), ...both('name', 'Name, A to Z', 'Name, Z to A', e => e.name)],
+    render: (rows, s) => `<table class="table"><thead><tr>${th('date', 'Date', s)}${th('name', 'Event', s)}<th scope="col">Status</th><th scope="col">Registrations</th><th scope="col">Actions</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>` });
+  root.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) Dialogs[b.dataset.act](live(b.dataset.id), done); }); }
+const done = t => { list.draw(); settle(t); }, view = () => intro() + '<div id="list"></div>';
+const withDialog = (label, fn) => ({ label, view, ready: () => { ready(); fn(); } });
+screen({ title: 'My events', role: 'organizer', nav: 'events', states: {
+  normal: { label: 'Normal', view, ready }, loading: { label: 'Loading', view: () => intro() + skel(10, 'Loading events') },
+  empty: { label: 'No events', view: () => head('My events') + empty('cal', 'No events yet', 'Events you create will be listed here.', create) },
+  all: { label: 'With completed and cancelled', view, ready: () => { ready(); document.querySelector('[data-rest]').click(); } }, menu: { label: '“More” menu open', view, ready: () => { ready(); document.querySelectorAll('[data-more]')[1].click(); } },
+  nomatch: { label: 'No matches', view, ready: () => { ready(); list.search('marathon'); } },
+  error: { label: 'Error', view: () => intro() + empty('alert', 'Events didn’t load', 'Check your connection, then try again.', btn('Retry', { to: '#normal', kind: 'second' })) },
+  deleted: { label: 'Success message', view, ready, say: ['ok', 'Event deleted.'] }, failed: { label: 'Error message', view, ready, say: ['bad', 'The event wasn’t cancelled. Nothing has changed. Try again.'] },
+  cancel: withDialog('Dialog D1: cancel event', () => Dialogs.cancelEvent(base('startup'), done)), delete: withDialog('Dialog D2: delete event', () => Dialogs.deleteEvent(base('firstaid'), done)), blocked: withDialog('Delete refused', () => Dialogs.deleteEvent(base('photo'), done))
+} });
+</script></body></html>

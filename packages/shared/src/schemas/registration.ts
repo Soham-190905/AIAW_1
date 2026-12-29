@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { designationSchema, organizationSchema, personNameSchema, phoneSchema } from './common';
+import { RegistrationStatus } from '../enums';
+import {
+  designationSchema,
+  MAX_SEARCH_LENGTH,
+  organizationSchema,
+  pagingSchema,
+  personNameSchema,
+  phoneSchema,
+  sortOrderSchema,
+} from './common';
 import { emailSchema } from './auth';
 
 export const personalRegistrationSchema = z.object({
@@ -34,3 +43,15 @@ export type RegistrationInput = z.infer<typeof registrationSchema>;
 
 export const createRegistrationSchema = registrationSchema;
 export type CreateRegistrationInput = RegistrationInput;
+
+export const registrationListQuerySchema = pagingSchema.extend({
+  search: z
+    .string()
+    .trim()
+    .max(MAX_SEARCH_LENGTH, `Search must have at most ${MAX_SEARCH_LENGTH} characters`)
+    .optional(),
+  status: z.enum(RegistrationStatus).optional(),
+  sortBy: z.enum(['registeredAt', 'fullName']).default('registeredAt'),
+  order: sortOrderSchema.default('asc'),
+});
+export type RegistrationListQuery = z.infer<typeof registrationListQuerySchema>;

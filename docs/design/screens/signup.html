@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sign up | Event Portal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/screens.css"></head>
+<body><div id="app"></div>
+<script src="../js/data.js"></script><script src="../js/parts.js"></script><script src="../js/ui.js"></script><script src="../js/states.js"></script>
+<script>
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+const PHOTO = slot({ id: 'login', alt: 'A brick terrace with string lights at dusk' }, '');
+const page = body => `<div class="login"><form novalidate><div class="brand">Event Portal</div>${body}</form>${PHOTO}</div>`;
+const roles = (v, err) => `<fieldset class="roles" ${err.role ? 'aria-describedby="role-e"' : ''}><legend class="legend-t">I am a</legend>${[['participant', 'Participant', 'Find events and register'], ['organizer', 'Organizer', 'Create and run your events']].map(([k, a, b], i) => `<label class="role"><input type="radio" name="role" id="role${i ? '-' + k : ''}" value="${k}" ${v.role === k ? 'checked' : ''}><span><b>${a}</b><br><span class="muted">${b}</span></span></label>`).join('')}</fieldset>${err.role ? `<p class="err" id="role-e">${I('alert')}${err.role}</p>` : ''}`;
+
+// S02 Sign up (/signup). Phone, organization and designation are optional in the API, so they are asked when registering.
+const F = [{ id: 'name', label: 'Full name', attrs: 'autocomplete="name"' }, { id: 'email', label: 'Email', type: 'email', attrs: 'autocomplete="email"' }, { id: 'password', label: 'Password', type: 'password', hint: '8 to 72 characters, with a letter and a number', attrs: 'autocomplete="new-password"' }, { id: 'confirm', label: 'Confirm password', type: 'password', attrs: 'autocomplete="new-password"' }];
+const view = (v, err = {}, top = '') => page(`<h1>Create an account</h1>${top}${errSummary(err)}${roles(v, err)}<div class="form">${F.map(f => field(f, /pass|conf/.test(f.id) ? {} : v, err)).join('')}</div><p class="box">You’ll add your phone, college and job title when you register for an event.</p><button class="btn" type="submit">Create account</button><p>Already have an account? <a href="login.html">Log in</a></p>`);
+const check = v => { const e = {};
+  if (!v.role) e.role = 'Choose participant or organizer';
+  if ((v.name || '').length < 2) e.name = 'Enter your full name';
+  if (!EMAIL.test(v.email || '')) e.email = 'Enter an email like name@example.com';
+  if (!/^(?=.*[A-Za-z])(?=.*\d).{8,72}$/.test(v.password || '')) e.password = 'Use 8 to 72 characters, with a letter and a number';
+  if (!v.confirm) e.confirm = 'Enter your password again';
+  else if (v.password !== v.confirm) e.confirm = 'The passwords don’t match';
+  return e; };
+const TAKEN = { email: 'An account with this email already exists' };
+function wire() { const form = document.querySelector('form'); form.onsubmit = x => { x.preventDefault(); const v = readForm(form); let e = check(v); if (!Object.keys(e).length && Object.values(ME).some(m => m.email === v.email.toLowerCase())) e = TAKEN;
+  if (Object.keys(e).length) { document.getElementById('main').innerHTML = view(v, e); wire(); document.querySelector('.err-summary').focus(); return; }
+  busy(form.querySelector('.btn'), 'Creating account', () => go(v.role === 'organizer' ? 'organizer-dashboard.html#empty' : 'discover-events.html', 'Welcome! Your account is ready.')); }; }
+const some = { role: 'participant', name: 'Kiran Shah', email: 'kiran.shah@example.com' };
+const st = (label, v, err, top) => ({ label, view: () => view(v, err, top), ready: wire });
+screen({ title: 'Sign up', states: { normal: st('Normal', { role: 'participant' }), errors: st('Validation errors', { name: 'K', email: 'kiran' }, check({ name: 'K', email: 'kiran' })), exists: st('Email already used', { ...some, email: ME.participant.email }, TAKEN), failed: st('Server error', some, {}, note('bad', 'Your account wasn’t created. Check your connection, then try again.')) } });
+</script></body></html>

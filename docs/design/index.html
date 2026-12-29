@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Event portal screens</title>
+<meta name="claude:search" content="Clickable design prototype of an event management portal, with 16 screens for organizers and participants. Pick a screen, one of its states or dialogs, and a desktop, tablet or phone width. White and deep teal with very large dates. Also called a UI mockup, wireframe set or screen gallery.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="css/tokens.css"><link rel="stylesheet" href="css/components.css">
+<style>
+html,body{height:100%}
+body{display:grid;grid-template-rows:auto minmax(0,1fr);background:#c9d6d4}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:12px 16px;background:var(--ink);color:#fff}
+.bar h1{font-size:1.125rem;letter-spacing:0;width:100%;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.bar h1 span{font-weight:400;font-size:.875rem}
+.bar .field{flex:1 1 200px;max-width:340px;gap:4px;font-size:.875rem}.bar .input{color:var(--ink);font-size:1rem}
+.bar :focus-visible{outline-color:#fff}
+.bar button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid #8fa3a0;background:none;color:#fff;font-weight:600;cursor:pointer;border-radius:4px}
+.bar button:hover{background:#2b3b39}.bar [aria-pressed=true]{background:#fff;color:var(--ink)}
+.path{font-size:.875rem;display:grid;align-content:center;min-height:44px}.path b{font-size:.9375rem}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:4px 0 0 4px}.seg button:last-child{border-radius:0 4px 4px 0}
+#stage{overflow:hidden;position:relative}
+iframe{border:0;background:#fff;position:absolute;top:0;transform-origin:0 0;box-shadow:0 0 0 1px rgb(20 33 31/.2)}
+@media(max-width:600px){.bar{gap:8px;padding:10px 12px}.bar .field{flex:1 1 40%}.bar h1 span,.path,.seg,#prev,#next{display:none}}
+</style></head><body>
+<header class="bar"><h1>Event portal screens <span>Matches the MVP SPEC. Sample data, “today” is 27 December 2026. Log in as organizer1@demo.test or participant1@demo.test with any 8 characters.</span></h1>
+<div class="field"><label for="scr">Screen</label><select class="input" id="scr"><optgroup label="Everyone"><option value="s01">S01 Login</option><option value="s02">S02 Sign up</option></optgroup><optgroup label="Participant"><option value="s09">S09 Browse events</option><option value="s10">S10 Event details</option><option value="s11">S11 Registration 1, personal</option><option value="s12">S12 Registration 2, professional</option><option value="s14">S14 Registration 3, review</option><option value="s15">S15 Registered</option></optgroup><optgroup label="Organizer"><option value="s03">S03 Dashboard</option><option value="s05">S05 My events</option><option value="s06">S06 Create or edit event</option><option value="s07">S07 Event details, its organizer</option><option value="s08">S08 Participants</option></optgroup><optgroup label="Messages"><option value="s18">S18 No access</option><option value="s19">S19 Page not found</option><option value="s20">S20 Something went wrong</option></optgroup><optgroup label="Reference"><option value="guide">Style guide</option><option value="audit">Audit results</option></optgroup></select></div>
+<div class="field"><label for="sta">State</label><select class="input" id="sta"></select></div>
+<p class="path">Path in the app<b id="path"></b></p>
+<div class="row" style="gap:8px"><button id="prev">Previous</button><button id="next">Next</button></div>
+<div class="seg" role="group" aria-label="Width"><button data-w="1280">1280</button><button data-w="768">768</button><button data-w="360">360</button></div>
+<button id="reset">Reset sample data</button></header>
+<main id="stage"><iframe id="view" title="Selected screen"></iframe></main>
+<script>{
+const S = [
+{"id": "s01", "file": "login", "name": "Login", "path": "/login", "states": [["normal", "Normal"], ["errors", "Validation errors"], ["wrong", "Wrong email or password"], ["redirected", "Sent here from a protected page"], ["expired", "Session expired"], ["loggedout", "Logged out"], ["limited", "Too many attempts"], ["failed", "Server error"]]},
+{"id": "s02", "file": "signup", "name": "Sign up", "path": "/signup", "states": [["normal", "Normal"], ["errors", "Validation errors"], ["exists", "Email already used"], ["failed", "Server error"]]},
+{"id": "s09", "file": "discover-events", "name": "Browse events", "path": "/events", "states": [["normal", "Participant"], ["organizer", "Organizer, read-only"], ["loading", "Loading"], ["empty", "No events"], ["nomatch", "No matches"], ["error", "Error"]]},
+{"id": "s10", "file": "event-details", "name": "Event details", "path": "/events/:id", "states": [["open", "Open"], ["registered", "Registered"], ["again", "Registration cancelled by the organizer"], ["full", "Full"], ["ongoing", "Ongoing, registration closed"], ["completed", "Completed"], ["cancelled", "Cancelled, with reason"], ["organizer", "Organizer, another organizer’s event"], ["long", "Several days, very long names"], ["loading", "Loading"], ["error", "Error"]]},
+{"id": "s11", "file": "registration-step-1", "name": "Registration 1, personal", "path": "/events/:id/register", "states": [["normal", "Normal, prefilled"], ["errors", "Validation errors"], ["direct", "Sent back from a later step"], ["loading", "Loading"], ["error", "Error"]]},
+{"id": "s12", "file": "registration-step-2", "name": "Registration 2, professional", "path": "/events/:id/register", "states": [["normal", "Normal, prefilled"], ["errors", "Validation errors"]]},
+{"id": "s14", "file": "registration-review", "name": "Registration 3, review", "path": "/events/:id/register", "states": [["normal", "Normal"], ["noconsent", "Consent missing"], ["submitting", "Submitting"], ["failed", "Save failed"], ["taken", "Event just filled"], ["duplicate", "Already registered"], ["closed", "Registration closed"]]},
+{"id": "s15", "file": "registration-success", "name": "Registered", "path": "/events/:id/register", "states": [["registered", "Registered"]]},
+{"id": "s03", "file": "organizer-dashboard", "name": "Dashboard", "path": "/dashboard", "states": [["normal", "Normal"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]]},
+{"id": "s05", "file": "organizer-events", "name": "My events", "path": "/organizer/events", "states": [["normal", "Normal"], ["loading", "Loading"], ["empty", "No events"], ["all", "With completed and cancelled"], ["menu", "“More” menu open"], ["nomatch", "No matches"], ["error", "Error"], ["deleted", "Success message"], ["failed", "Error message"], ["cancel", "Dialog D1: cancel event"], ["delete", "Dialog D2: delete event"], ["blocked", "Delete refused"]]},
+{"id": "s06", "file": "event-form", "name": "Create or edit event", "path": "/organizer/events/new or /organizer/events/:id/edit", "states": [["create", "Create"], ["edit", "Edit, prefilled"], ["ongoing", "Edit an ongoing event"], ["errors", "Validation errors"], ["capacity", "Capacity too low"], ["saving", "Saving"], ["failed", "Save failed"], ["closed", "Can no longer be edited"], ["loading", "Edit, loading"], ["error", "Edit, event didn’t load"]]},
+{"id": "s07", "file": "organizer-event-details", "name": "Event details, its organizer", "path": "/events/:id", "states": [["upcoming", "Upcoming"], ["ongoing", "Ongoing"], ["full", "Full"], ["completed", "Completed"], ["cancelled", "Cancelled"], ["long", "Several days, very long names"], ["none", "No registrations yet"], ["saved", "Success message"], ["loading", "Loading"], ["error", "Error"], ["cancel", "Dialog D1: cancel event"], ["delete", "Dialog D2: delete event"], ["blocked", "Delete refused"]]},
+{"id": "s08", "file": "registrations", "name": "Participants", "path": "/organizer/events/:id/registrations", "states": [["all", "All"], ["active", "Active"], ["cancelled", "Cancelled"], ["none", "No registrations"], ["past", "Completed event, nothing to cancel"], ["eventoff", "Cancelled event"], ["nomatch", "No matches"], ["loading", "Loading"], ["error", "Error"], ["exported", "Export success"], ["exportfailed", "Export failed"], ["done", "Success message"], ["failed", "Error message"], ["cancel", "Dialog D3: cancel registration"]]},
+{"id": "s18", "file": "no-access", "name": "No access", "path": "/403", "states": [["participant", "Participant on an organizer page"], ["organizer", "Managing another organizer’s event"]]},
+{"id": "s19", "file": "not-found", "name": "Page not found", "path": "any other path", "states": [["participant", "Participant"], ["organizer", "Organizer"], ["out", "Not logged in"]]},
+{"id": "s20", "file": "error", "name": "Something went wrong", "path": "error fallback", "states": [["participant", "Participant"], ["organizer", "Organizer"], ["out", "Not logged in"]]}
+];
+const $ = i => document.getElementById(i), scr = $('scr'), sta = $('sta'), view = $('view'), stage = $('stage');
+const steps = S.flatMap(s => s.states.map(([k]) => [s.id, k]));
+let now = ['s01', 'normal'], w = innerWidth < 600 ? 0 : innerWidth < 1000 ? 768 : 1280;
+const get = id => S.find(s => s.id === id);
+const DOCS = { guide: 'style-guide.html', audit: 'accessibility.html' };
+const url = () => DOCS[now[0]] || `screens/${get(now[0]).file}.html#${now[1]}`;
+const bar = own => { scr.value = now[0]; const s = get(now[0]);
+  $('path').textContent = s ? s.path : 'Not a screen'; sta.disabled = !s; sta.innerHTML = s ? (own ? '<option value="">From your clicks</option>' : '') + s.states.map(([k, l]) => `<option value="${k}">${l}</option>`).join('') : '<option>All parts</option>';
+  if (s) sta.value = own ? '' : now[1]; };
+const open = (id, k) => { const s = get(id); now = [id, s && (s.states.some(x => x[0] === k) ? k : s.states[0][0])]; bar(); view.src = url(); try { history.replaceState(null, '', '#' + (s ? now.join('-') : id)); } catch {} };
+const size = () => { const W = stage.clientWidth, H = stage.clientHeight, vw = w || W, k = Math.min(1, W / vw); view.style.cssText = `width:${vw}px;height:${H / k}px;left:${Math.max(0, (W - vw * k) / 2)}px;transform:scale(${k})`;
+  document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.w === w)); };
+scr.onchange = () => open(scr.value);
+sta.onchange = () => sta.value && open(now[0], sta.value);
+const step = d => { const i = steps.findIndex(x => x[0] === now[0] && x[1] === now[1]); open(...steps[(i + d + steps.length) % steps.length]); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { w = +b.dataset.w; size(); }; });
+$('reset').onclick = () => view.contentWindow.postMessage({ type: 'reset' }, '*');
+// Clicking through the screens keeps this toolbar in step.
+addEventListener('message', e => { if (e.source !== view.contentWindow || e.data?.type !== 'screen') return; const s = S.find(x => x.file === e.data.file); if (!s) return; now = [s.id, e.data.state]; bar(e.data.own); });
+const route = () => { const [id, ...k] = location.hash.slice(1).split('-'); open(get(id) || DOCS[id] ? id : 's01', k.join('-')); };
+addEventListener('hashchange', route);
+const ro = new ResizeObserver(size); ro.observe(stage);
+route();
+}</script></body></html>

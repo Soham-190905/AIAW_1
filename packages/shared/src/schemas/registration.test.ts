@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   personalRegistrationSchema,
   professionalRegistrationSchema,
+  registrationListQuerySchema,
   registrationSchema,
   reviewRegistrationSchema,
 } from './registration';
@@ -112,4 +113,46 @@ describe('registrationSchema', () => {
       }).success,
     ).toBe(false);
   });
+});
+
+describe('registrationListQuerySchema', () => {
+  it('has defaults', () => {
+    expect(registrationListQuerySchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 12,
+      sortBy: 'registeredAt',
+      order: 'asc',
+    });
+  });
+
+  it('reads every parameter from the URL', () => {
+    const query = {
+      page: '2',
+      pageSize: '20',
+      search: ' asha ',
+      status: 'CANCELLED',
+      sortBy: 'fullName',
+      order: 'desc',
+    };
+    expect(registrationListQuerySchema.parse(query)).toEqual({
+      ...query,
+      page: 2,
+      pageSize: 20,
+      search: 'asha',
+    });
+  });
+
+  it('limits the search to 255 characters', () => {
+    const accepts = (length: number) =>
+      registrationListQuerySchema.safeParse({ search: 'a'.repeat(length) }).success;
+    expect(accepts(255)).toBe(true);
+    expect(accepts(256)).toBe(false);
+  });
+
+  it.each([{ status: 'PENDING' }, { sortBy: 'email' }, { order: 'up' }, { pageSize: '101' }])(
+    'refuses %o',
+    (query) => {
+      expect(registrationListQuerySchema.safeParse(query).success).toBe(false);
+    },
+  );
 });
