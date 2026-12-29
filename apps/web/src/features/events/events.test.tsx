@@ -1,4 +1,10 @@
-import { Role, type EventDto, type PageMeta, type UserDto } from '@event-portal/shared';
+import {
+  Role,
+  type EventDetailsDto,
+  type EventDto,
+  type PageMeta,
+  type UserDto,
+} from '@event-portal/shared';
 import { configure, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -47,9 +53,11 @@ const event: EventDto = {
   updatedAt: local(1, 10),
 };
 
-function open(path: string) {
+function open(path: string, role: Role = Role.PARTICIPANT) {
   window.localStorage.setItem(AUTH_TOKEN_KEY, 'token');
-  server.use(http.get(url('/auth/me'), () => HttpResponse.json({ data: participant })));
+  server.use(
+    http.get(url('/auth/me'), () => HttpResponse.json({ data: { ...participant, role } })),
+  );
   return renderWithProviders(<AppRoutes />, { initialEntries: [path] });
 }
 
@@ -63,6 +71,16 @@ function answerList(events: EventDto[], meta: Partial<PageMeta> = {}) {
     ),
   );
 }
+
+function answerDetails(changes: Partial<EventDetailsDto> = {}) {
+  server.use(
+    http.get(url('/events/e1'), () =>
+      HttpResponse.json({ data: { ...event, myRegistration: null, ...changes } }),
+    ),
+  );
+}
+
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
 beforeEach(() => {
   apiClient.defaults.adapter = 'fetch';
@@ -100,6 +118,14 @@ describe('event list', () => {
     ]) {
       expect(card.getByText(text)).toBeInTheDocument();
     }
+  });
+
+  it('opens the details page of an event', async () => {
+    answerList([event]);
+    answerDetails();
+    open('/events');
+    await userEvent.click(await screen.findByRole('link', { name: 'Photo Walk' }));
+    expect(await heading('Photo Walk')).toBeInTheDocument();
   });
 
   /** Two pages with one event each, named after their page. */
@@ -159,5 +185,97 @@ describe('event list', () => {
     answerList([event]);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Photo Walk')).toBeInTheDocument();
+  });
+});
+
+describe('event details', () => {
+  it('shows the event', async () => {
+    answerDetails();
+    open('/events/e1');
+    expect(await heading('Photo Walk')).toBeInTheDocument();
+    for (const text of [
+      'A walk through the old town.',
+      'Fri 15 Jan 2027, 17:00 to 20:00',
+      'Main Gate',
+      'Meetup',
+      'Meera Nair',
+      'Upcoming',
+      '56 of 80 seats left',
+    ]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it('leads to the registration form', async () => {
+    answerDetails();
+    open('/events/e1');
+    await userEvent.click(await screen.findByRole('link', { name: 'Register' }));
+    expect(await heading('Event registration')).toBeInTheDocument();
+  });
+
+  it('lets a participant register again after the organizer cancelled', async () => {
+    answerDetails({ myRegistration: { id: 'r1', status: 'CANCELLED' } });
+    open('/events/e1');
+    expect(await screen.findByRole('link', { name: 'Register' })).toBeInTheDocument();
+    expect(screen.getByText(/You can register again/)).toBeInTheDocument();
+  });
+
+  const full = { isFull: true, availableSeats: 0 };
+  const registered: Partial<EventDetailsDto> = { myRegistration: { id: 'r1', status: 'ACTIVE' } };
+
+  it.each<[string, Partial<EventDetailsDto>, string]>([
+    ['is cancelled', { status: 'CANCELLED' }, 'This event was cancelled.'],
+    ['has ended', { status: 'COMPLETED' }, 'This event has ended.'],
+    ['has started', { status: 'ONGOING' }, 'This event has already started.'],
+    ['is already booked', registered, 'You are already registered for this event.'],
+    ['is full', full, 'This event has no seats left.'],
+    [
+      'is full and booked',
+      { ...full, ...registered },
+      'You are already registered for this event.',
+    ],
+    ['is full and has ended', { ...full, status: 'COMPLETED' }, 'This event has ended.'],
+  ])('disables Register with a reason when the event %s', async (_case, changes, reason) => {
+    answerDetails(changes);
+    open('/events/e1');
+    const button = await screen.findByRole('button', { name: 'Register' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(reason);
+  });
+
+  it('shows why an event was cancelled', async () => {
+    answerDetails({ status: 'CANCELLED', cancellationReason: 'The hall is closed.' });
+    open('/events/e1');
+    expect(await screen.findByText('The hall is closed.')).toBeInTheDocument();
+  });
+
+  it('shows no Register button to an organizer', async () => {
+    answerDetails({ myRegistration: undefined });
+    open('/events/e1', Role.ORGANIZER);
+    expect(await screen.findByText('56 of 80 seats left')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Register' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register' })).not.toBeInTheDocument();
+  });
+
+  it('shows that it is loading', async () => {
+    server.use(http.get(url('/events/e1'), () => delay('infinite')));
+    open('/events/e1');
+    expect(await screen.findByRole('status', { name: 'Loading event' })).toBeInTheDocument();
+  });
+
+  it('says so when the event does not exist, without Retry', async () => {
+    open('/events/missing');
+    expect(await heading('Event not found')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All events' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('shows an error, and Retry loads the event', async () => {
+    server.use(http.get(url('/events/e1'), () => HttpResponse.error()));
+    open('/events/e1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to reach the server');
+    answerDetails();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await heading('Photo Walk')).toBeInTheDocument();
   });
 });
