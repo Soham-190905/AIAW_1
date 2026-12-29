@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { RegistrationStatus } from '@event-portal/shared';
 import { describe, expect, it } from 'vitest';
+import type { Event } from '../src/generated/prisma/client';
+import { prisma } from '../src/lib/prisma';
+import { withTransaction } from '../src/lib/transaction';
 import {
   createEvent,
   createOrganizer,
@@ -153,5 +156,200 @@ describe('GET /events/:id', () => {
     const response = await as(await createUser()).get(`/events/${id}`);
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('NOT_FOUND');
+  });
+});
+
+const newEvent = () => ({
+  name: 'React Workshop',
+  description: 'A hands-on day about React.',
+  category: 'WORKSHOP',
+  venue: 'Room 1',
+  startAt: daysFromNow(3).toISOString(),
+  endAt: daysFromNow(4).toISOString(),
+  capacity: 50,
+});
+
+const wrongFields = (response: { body: { error: { details: { field: string }[] } } }) =>
+  response.body.error.details.map(({ field }) => field);
+
+describe('POST /events', () => {
+  it('creates an event that belongs to the organizer', async () => {
+    const organizer = await createOrganizer();
+    const input = newEvent();
+    const response = await as(organizer).post('/events').send(input);
+    expect(response.status).toBe(201);
+    expect(response.body.data).toMatchObject({
+      ...input,
+      status: 'UPCOMING',
+      activeRegistrations: 0,
+      availableSeats: 50,
+      organizer: { id: organizer.id, name: organizer.name },
+    });
+
+    const saved = await as(organizer).get(`/events/${response.body.data.id}`);
+    expect(saved.body.data).toEqual(response.body.data);
+  });
+
+  it('ignores fields that the organizer cannot set', async () => {
+    const organizer = await createOrganizer();
+    const other = await createOrganizer();
+    const response = await as(organizer)
+      .post('/events')
+      .send({ ...newEvent(), organizerId: other.id, activeCount: 5 });
+    expect(response.status).toBe(201);
+    expect(response.body.data).toMatchObject({
+      organizer: { id: organizer.id },
+      activeRegistrations: 0,
+    });
+  });
+
+  it('needs a login and the organizer role', async () => {
+    expect((await anonymous.post('/events').send(newEvent())).status).toBe(401);
+
+    const participant = await createUser();
+    expect((await as(participant).post('/events').send(newEvent())).status).toBe(403);
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it('reports every missing field', async () => {
+    const organizer = await createOrganizer();
+    const response = await as(organizer).post('/events').send({});
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(wrongFields(response).sort()).toEqual(Object.keys(newEvent()).sort());
+  });
+
+  it.each([
+    ['endAt', { endAt: daysFromNow(2).toISOString() }],
+    ['startAt', { startAt: daysFromNow(-1).toISOString() }],
+    ['capacity', { capacity: 0 }],
+    ['capacity', { capacity: 1.5 }],
+  ])('refuses a wrong %s: %o', async (field, change) => {
+    const organizer = await createOrganizer();
+    const response = await as(organizer)
+      .post('/events')
+      .send({ ...newEvent(), ...change });
+    expect(response.status).toBe(400);
+    expect(wrongFields(response)).toEqual([field]);
+  });
+});
+
+describe('PUT /events/:id', () => {
+  /** What the edit form sends when nothing was changed. */
+  const unchanged = (event: Event) => ({
+    name: event.name,
+    description: event.description,
+    category: event.category,
+    venue: event.venue,
+    startAt: event.startAt.toISOString(),
+    endAt: event.endAt.toISOString(),
+    capacity: event.capacity,
+  });
+
+  /** Sends the edit form with these changes. */
+  const edit = (user: { id: string }, event: Event, change: object = {}) =>
+    as(user)
+      .put(`/events/${event.id}`)
+      .send({ ...unchanged(event), ...change });
+
+  it('changes the event and keeps the changes', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const input = { ...newEvent(), name: 'New name', category: 'MEETUP', capacity: 20 };
+    const response = await edit(organizer, event, input);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ id: event.id, ...input });
+
+    const saved = await as(organizer).get(`/events/${event.id}`);
+    expect(saved.body.data).toEqual(response.body.data);
+  });
+
+  it('allows only the owner', async () => {
+    const event = await createEvent(await createOrganizer());
+    expect((await anonymous.put(`/events/${event.id}`).send(unchanged(event))).status).toBe(401);
+    for (const user of [await createOrganizer(), await createUser()]) {
+      const response = await edit(user, event, { name: 'Taken over' });
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('FORBIDDEN');
+    }
+    // A refused edit leaves no trace, not even a new `updatedAt`.
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(event);
+  });
+
+  it('answers 404 for an unknown event', async () => {
+    const organizer = await createOrganizer();
+    const response = await as(organizer).put(`/events/${randomUUID()}`).send(newEvent());
+    expect(response.status).toBe(404);
+  });
+
+  it('allows a capacity equal to the active registrations, but not below', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    await createRegistration(event, await createUser());
+    await createRegistration(event, await createUser());
+    await createRegistration(event, await createUser(), RegistrationStatus.CANCELLED);
+
+    const tooLow = await edit(organizer, event, { capacity: 1 });
+    expect(tooLow.status).toBe(409);
+    expect(tooLow.body.error.code).toBe('CAPACITY_BELOW_ACTIVE_REGISTRATIONS');
+
+    const equal = await edit(organizer, event, { capacity: 2 });
+    expect(equal.status).toBe(200);
+    expect(equal.body.data).toMatchObject({ capacity: 2, isFull: true });
+  });
+
+  it('counts registrations that are being saved at the same moment', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const send = async () => edit(organizer, event, { capacity: 1 });
+    let pending: ReturnType<typeof send> | undefined;
+    await withTransaction(async (tx) => {
+      await tx.event.update({ where: { id: event.id }, data: { activeCount: { increment: 2 } } });
+      pending = send();
+      // Gives the edit time to reach the locked row before this transaction ends.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    const response = await pending;
+    expect(response?.status).toBe(409);
+    expect(response?.body.error.code).toBe('CAPACITY_BELOW_ACTIVE_REGISTRATIONS');
+  });
+
+  it.each([
+    ['completed', { startAt: daysFromNow(-2), endAt: daysFromNow(-1) }],
+    ['cancelled', { cancelledAt: new Date() }],
+  ])('refuses to edit a %s event', async (_status, data) => {
+    const organizer = await createOrganizer();
+    const response = await edit(organizer, await createEvent(organizer, data));
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_NOT_EDITABLE');
+  });
+
+  it('lets an ongoing event change, except for its start', async () => {
+    const organizer = await createOrganizer();
+    const times = { startAt: daysFromNow(-1), endAt: daysFromNow(1) };
+    const event = await createEvent(organizer, times);
+
+    const allowed = { venue: 'Room 2', endAt: daysFromNow(2).toISOString() };
+    expect((await edit(organizer, event, allowed)).status).toBe(200);
+
+    const moved = await edit(organizer, event, { startAt: daysFromNow(0.5).toISOString() });
+    expect(moved.status).toBe(400);
+    expect(wrongFields(moved)).toEqual(['startAt']);
+  });
+
+  it('refuses to move the start of an upcoming event into the past', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const response = await edit(organizer, event, { startAt: daysFromNow(-1).toISOString() });
+    expect(response.status).toBe(400);
+    expect(wrongFields(response)).toEqual(['startAt']);
+  });
+
+  it('refuses invalid fields', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const response = await edit(organizer, event, { name: '', endAt: event.startAt.toISOString() });
+    expect(response.status).toBe(400);
+    expect(wrongFields(response)).toEqual(['name', 'endAt']);
   });
 });

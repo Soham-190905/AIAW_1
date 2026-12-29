@@ -1,3 +1,4 @@
+import type { CreateEventInput, UpdateEventInput } from '@event-portal/shared';
 import type { Prisma, Registration } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
 
@@ -30,4 +31,31 @@ export function findEventById(id: string): Promise<EventWithOrganizer | null> {
 
 export function findRegistration(eventId: string, userId: string): Promise<Registration | null> {
   return prisma.registration.findUnique({ where: { eventId_userId: { eventId, userId } } });
+}
+
+export function createEvent(
+  organizerId: string,
+  input: CreateEventInput,
+): Promise<EventWithOrganizer> {
+  return prisma.event.create({ data: { ...input, organizerId }, include });
+}
+
+/**
+ * Reads the event and locks its row until the transaction ends, so that no registration,
+ * cancellation or other edit can change it in between. The update takes the lock.
+ */
+export async function lockEvent(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<EventWithOrganizer | null> {
+  await tx.event.updateMany({ where: { id }, data: { updatedAt: new Date() } });
+  return tx.event.findUnique({ where: { id }, include });
+}
+
+export function updateEvent(
+  tx: Prisma.TransactionClient,
+  id: string,
+  input: UpdateEventInput,
+): Promise<EventWithOrganizer> {
+  return tx.event.update({ where: { id }, data: input, include });
 }

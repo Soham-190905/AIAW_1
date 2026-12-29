@@ -1,7 +1,1 @@
-export default function OrganizerEventCreatePage() {
-  return (
-    <main>
-      <h1>Create event</h1>
-    </main>
-  );
-}
+export { CreateEventPage as default } from '../features/events/manage/CreateEventPage';

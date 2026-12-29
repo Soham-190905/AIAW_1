@@ -1,5 +1,7 @@
 import {
+  createEventSchema,
   eventListQuerySchema,
+  updateEventSchema,
   type EventDetailsDto,
   type EventDto,
   type ItemResponse,
@@ -21,4 +23,17 @@ export async function getEvent(
   res: Response<ItemResponse<EventDetailsDto>>,
 ) {
   res.json({ data: await service.getEvent(req.params.id, currentUser(req)) });
+}
+
+export async function createEvent(req: Request, res: Response<ItemResponse<EventDto>>) {
+  const event = await service.createEvent(createEventSchema.parse(req.body), currentUser(req));
+  res.status(201).json({ data: event });
+}
+
+export async function updateEvent(
+  req: Request<{ id: string }>,
+  res: Response<ItemResponse<EventDto>>,
+) {
+  const input = updateEventSchema.parse(req.body);
+  res.json({ data: await service.updateEvent(req.params.id, input, currentUser(req)) });
 }

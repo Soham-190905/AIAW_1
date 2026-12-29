@@ -1,7 +1,1 @@
-export default function MyEventsPage() {
-  return (
-    <main>
-      <h1>My events</h1>
-    </main>
-  );
-}
+export { MyEventsPage as default } from '../features/events/manage/MyEventsPage';

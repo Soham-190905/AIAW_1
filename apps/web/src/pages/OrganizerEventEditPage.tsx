@@ -1,7 +1,1 @@
-export default function OrganizerEventEditPage() {
-  return (
-    <main>
-      <h1>Edit event</h1>
-    </main>
-  );
-}
+export { EditEventPage as default } from '../features/events/manage/EditEventPage';
