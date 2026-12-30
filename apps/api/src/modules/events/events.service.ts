@@ -1,13 +1,18 @@
 import {
+  deriveEventStatus,
+  EventStatus,
   Role,
+  type CreateEventInput,
   type EventDetailsDto,
   type EventDto,
   type EventListQuery,
   type PagedResponse,
+  type UpdateEventInput,
   type UserDto,
 } from '@event-portal/shared';
 import { AppError } from '../../errors/AppError';
 import { toPageMeta, toRange } from '../../lib/paging';
+import { withTransaction } from '../../lib/transaction';
 import { toEventDto, toMyRegistration } from './events.mapper';
 import * as repository from './events.repository';
 
@@ -35,4 +40,48 @@ export async function getEvent(id: string, user: UserDto): Promise<EventDetailsD
 
   const registration = await repository.findRegistration(event.id, user.id);
   return { ...details, myRegistration: registration && toMyRegistration(registration) };
+}
+
+export async function createEvent(input: CreateEventInput, user: UserDto): Promise<EventDto> {
+  return toEventDto(await repository.createEvent(user.id, input), new Date());
+}
+
+export function updateEvent(id: string, input: UpdateEventInput, user: UserDto): Promise<EventDto> {
+  return withTransaction(async (tx) => {
+    const event = await repository.lockEvent(tx, id);
+    if (!event) throw new AppError('NOT_FOUND');
+    if (event.organizerId !== user.id) throw new AppError('FORBIDDEN');
+
+    const now = new Date();
+    assertCanUpdate(event, input, now);
+    return toEventDto(await repository.updateEvent(tx, id, input), now);
+  });
+}
+
+/** SPEC 4.4 and 5. */
+function assertCanUpdate(
+  event: repository.EventWithOrganizer,
+  input: UpdateEventInput,
+  now: Date,
+): void {
+  const status = deriveEventStatus(event, now);
+  if (status !== EventStatus.UPCOMING && status !== EventStatus.ONGOING) {
+    throw new AppError('EVENT_NOT_EDITABLE');
+  }
+
+  const startAt = new Date(input.startAt);
+  if (startAt.getTime() !== event.startAt.getTime()) {
+    if (status === EventStatus.ONGOING) {
+      throw wrongStart('The start cannot be changed once the event has started');
+    }
+    if (startAt <= now) throw wrongStart('The start must be in the future');
+  }
+
+  if (input.capacity < event.activeCount) {
+    throw new AppError('CAPACITY_BELOW_ACTIVE_REGISTRATIONS');
+  }
+}
+
+function wrongStart(message: string): AppError {
+  return new AppError('VALIDATION_ERROR', [{ field: 'startAt', message }]);
 }

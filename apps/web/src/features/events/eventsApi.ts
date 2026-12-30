@@ -8,7 +8,7 @@ import type {
 import { ApiError, apiRequest } from '../../shared/api';
 
 export async function fetchEvents(
-  query: Pick<EventListQuery, 'page'>,
+  query: Pick<EventListQuery, 'page' | 'owner'>,
 ): Promise<PagedResponse<EventDto>> {
   const response = await apiRequest<PagedResponse<EventDto>>({ url: '/events', params: query });
   return response.data;
