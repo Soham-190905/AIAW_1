@@ -385,3 +385,168 @@ describe('my events', () => {
     expect(await screen.findByRole('table', { name: 'My events' })).toBeInTheDocument();
   });
 });
+
+describe('cancel and delete events', () => {
+  const HAS_REGISTRATIONS =
+    'An event with active registrations cannot be deleted. Cancel it instead.';
+  const more = () => screen.getByRole('button', { name: `More actions for ${name}` });
+
+  async function openList(changes: Partial<EventDto> = {}) {
+    const queries = answerList([{ ...event, ...changes }]);
+    open('/organizer/events');
+    await screen.findByRole('link', { name });
+    return queries;
+  }
+
+  async function choose(item: 'Cancel event' | 'Delete event') {
+    await userEvent.click(more());
+    await userEvent.click(await screen.findByRole('menuitem', { name: item }));
+  }
+
+  /** Records the body of every request. */
+  function answerCancel() {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(url('/events/e1/cancel'), async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ data: { ...event, status: 'CANCELLED' } });
+      }),
+    );
+    return bodies;
+  }
+
+  function answerDelete() {
+    let count = 0;
+    server.use(
+      http.delete(url('/events/e1'), () => {
+        count += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    return () => count;
+  }
+
+  const refusal = (code: string, message: string) =>
+    HttpResponse.json({ error: { code, message, details: [], requestId: 'r1' } }, { status: 409 });
+
+  it('cancels after a confirmation, sends the reason and shows the new status', async () => {
+    const bodies = answerCancel();
+    await openList();
+    await choose('Cancel event');
+
+    const dialog = await screen.findByRole('dialog', { name: `Cancel ${name}?` });
+    expect(dialog).toHaveTextContent('All 12 active registrations will be cancelled too.');
+    expect(bodies).toEqual([]);
+
+    await userEvent.type(field(/^Reason/), 'Storm');
+    answerList([{ ...event, status: 'CANCELLED', activeRegistrations: 0 }]);
+    await click('Cancel event');
+
+    expect(await screen.findByText('Event cancelled.')).toBeInTheDocument();
+    expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(bodies).toEqual([{ reason: 'Storm' }]);
+  });
+
+  it.each([
+    [0, 'Nobody is registered for this event.'],
+    [1, '1 active registration will be cancelled too.'],
+  ])('says what cancelling does with %i registrations', async (activeRegistrations, text) => {
+    await openList({ activeRegistrations });
+    await choose('Cancel event');
+    expect(await screen.findByRole('dialog')).toHaveTextContent(text);
+  });
+
+  it.each(['Cancel event', 'Delete event'] as const)(
+    'sends nothing for "%s" when the event is kept',
+    async (action) => {
+      const bodies = answerCancel();
+      const deleted = answerDelete();
+      await openList({ activeRegistrations: 0 });
+      await choose(action);
+      await screen.findByRole('dialog');
+      await click('Keep event');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(more()).toHaveFocus();
+      expect(bodies).toEqual([]);
+      expect(deleted()).toBe(0);
+    },
+  );
+
+  it('blocks both buttons while cancelling', async () => {
+    server.use(http.post(url('/events/e1/cancel'), () => delay('infinite')));
+    await openList();
+    await choose('Cancel event');
+    await screen.findByRole('dialog');
+    await click('Cancel event');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancel event' })).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: 'Keep event' })).toBeDisabled();
+  });
+
+  it('shows why the API refused to cancel, and loads the list again', async () => {
+    const message = 'This event is already cancelled or completed.';
+    server.use(
+      http.post(url('/events/e1/cancel'), () => refusal('EVENT_NOT_CANCELLABLE', message)),
+    );
+    const queries = await openList();
+    await choose('Cancel event');
+    await screen.findByRole('dialog');
+    await click('Cancel event');
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    await waitFor(() => expect(queries).toHaveLength(2));
+  });
+
+  it('deletes after a confirmation', async () => {
+    const deleted = answerDelete();
+    await openList({ activeRegistrations: 0 });
+    await choose('Delete event');
+    expect(await screen.findByRole('dialog', { name: `Delete ${name}?` })).toBeInTheDocument();
+    expect(deleted()).toBe(0);
+
+    answerList([]);
+    await click('Delete event');
+    expect(await screen.findByText('Event deleted.')).toBeInTheDocument();
+    expect(await screen.findByText('No events yet')).toBeInTheDocument();
+    expect(deleted()).toBe(1);
+  });
+
+  it('suggests cancelling instead of deleting an event with active registrations', async () => {
+    const deleted = answerDelete();
+    await openList();
+    await choose('Delete event');
+    expect(await screen.findByText(HAS_REGISTRATIONS)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleted()).toBe(0);
+  });
+
+  it('shows the same message when someone registered in the meantime', async () => {
+    server.use(
+      http.delete(url('/events/e1'), () =>
+        refusal('EVENT_HAS_ACTIVE_REGISTRATIONS', HAS_REGISTRATIONS),
+      ),
+    );
+    await openList({ activeRegistrations: 0 });
+    await choose('Delete event');
+    await screen.findByRole('dialog');
+    await click('Delete event');
+    expect(await screen.findByText(HAS_REGISTRATIONS)).toBeInTheDocument();
+  });
+
+  it.each(['CANCELLED', 'COMPLETED'] as const)(
+    'only offers Delete for a %s event',
+    async (status) => {
+      await openList({ status, activeRegistrations: 0 });
+      expect(screen.queryByRole('button', { name: /^More actions/ })).not.toBeInTheDocument();
+      await click(`Delete ${name}`);
+      expect(await screen.findByRole('dialog', { name: `Delete ${name}?` })).toBeInTheDocument();
+    },
+  );
+
+  it('says why a completed event with registrations has no actions', async () => {
+    await openList({ status: 'COMPLETED' });
+    expect(screen.getByText('Has registrations, so it can’t be deleted')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Delete ${name}` })).not.toBeInTheDocument();
+  });
+});
