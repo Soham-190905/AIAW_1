@@ -1,9 +1,10 @@
-import { Link } from '@mui/material';
+import { Alert, Link, Stack } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink, useParams } from 'react-router';
 import { queryKeys } from '../shared/api';
 import { errorMessage } from '../features/auth/errorMessage';
 import { fetchEvent } from '../features/events/eventsApi';
+import { registrationBlock } from '../features/events/registrationBlock';
 import { useAuth } from '../features/auth/useAuth';
 import { RegistrationWizard } from '../features/registrations/RegistrationWizard/RegistrationWizard';
 import { ErrorState, LoadingState, PageHeader } from '../shared/components';
@@ -21,6 +22,7 @@ export default function EventRegistrationPage() {
     queryFn: () => fetchEvent(id),
     enabled: status === 'authenticated' && !!user && !!id,
   });
+  const blockReason = event ? registrationBlock(event) : null;
 
   if (status !== 'authenticated' || !user) {
     return <LoadingState label="Loading your account" />;
@@ -36,7 +38,14 @@ export default function EventRegistrationPage() {
         Back to event
       </Link>
       {event ? (
-        <RegistrationWizard user={user} event={event} />
+        blockReason ? (
+          <Stack spacing={2}>
+            <PageHeader title={event.name} />
+            <Alert severity="warning">{blockReason}</Alert>
+          </Stack>
+        ) : (
+          <RegistrationWizard user={user} event={event} />
+        )
       ) : event === null ? (
         <PageHeader title="Event not found" description="It may have been deleted." />
       ) : error && !isFetching ? (
