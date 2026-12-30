@@ -53,6 +53,7 @@ describe('organizer endpoints', () => {
     ['post', '/events'],
     ['put', '/events/1'],
     ['get', '/events/1/registrations'],
+    ['get', '/dashboard'],
   ] as const)('%s %s needs a login and the organizer role', async (method, path) => {
     const withoutLogin = await anonymous[method](path);
     expect(withoutLogin.status).toBe(401);
