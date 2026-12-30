@@ -63,12 +63,15 @@ export const cancelEventSchema = z.object({
 });
 export type CancelEventInput = z.infer<typeof cancelEventSchema>;
 
-/** Several values in one URL parameter, for example `category=WORKSHOP,MEETUP`. */
+/**
+ * Several values in one URL parameter, for example `category=WORKSHOP,MEETUP`.
+ * Each value is kept once, because SQL Server accepts only about 2100 values in one query.
+ */
 function commaSeparated<T extends z.ZodType<string, string>>(item: T) {
   return z
     .string()
     .transform((text) => text.split(','))
-    .pipe(z.array(item));
+    .pipe(z.array(item).transform((values) => [...new Set(values)]));
 }
 
 /** SQL Server has no year 0, and would answer with an error. */

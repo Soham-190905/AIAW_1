@@ -155,6 +155,14 @@ describe('eventListQuerySchema', () => {
     expect(accepts(256)).toBe(false);
   });
 
+  it('keeps repeated values only once', () => {
+    const query = { category: 'SOCIAL,MEETUP,SOCIAL', status: 'ONGOING,ONGOING' };
+    expect(eventListQuerySchema.parse(query)).toMatchObject({
+      category: ['SOCIAL', 'MEETUP'],
+      status: ['ONGOING'],
+    });
+  });
+
   it('refuses a period that ends before it starts', () => {
     const [first, second] = ['2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z'];
     expect(wrongFields(eventListQuerySchema, { from: second, to: first })).toEqual(['to']);

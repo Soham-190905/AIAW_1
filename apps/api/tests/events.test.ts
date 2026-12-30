@@ -158,6 +158,16 @@ describe('GET /events', () => {
     expect(response.body.data).toHaveLength(count);
   });
 
+  // Without removing the repeated values, these are too many for one query in SQL Server.
+  it.each([
+    ['status', 'ONGOING', 1100],
+    ['category', 'SOCIAL', 2200],
+  ])('accepts a %s that is repeated very often', async (name, value, count) => {
+    const values = Array(count).fill(value).join();
+    const response = await as(await createUser()).get(`/events?${name}=${values}`);
+    expect(response.status).toBe(200);
+  });
+
   it('sorts by start, name or capacity, in both directions', async () => {
     const organizer = await createOrganizer();
     await createEvent(organizer, { name: 'B', capacity: 30, startAt: daysFromNow(1) });
