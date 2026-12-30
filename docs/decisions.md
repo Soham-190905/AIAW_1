@@ -53,7 +53,7 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Dates, category names and seats | Use `eventDates`, `CATEGORY_LABELS` and `seatsLeft` from `features/events/eventText.ts` | Events read the same on every page | Decided. **Also useful in T7, T9 and T16** |
 | Event that doesn't exist | `fetchEvent` in `eventsApi.ts` returns `null`, not an error | The page says so at once. An error would be requested three more times first | Decided. **Also for T7 and T9** |
 | Reason for a disabled Register button | `registrationBlock.ts` gives the first that applies: cancelled, ended, started, already registered, full | One place for the rules of SPEC 4.3 in the web app. The API still checks them in T14 | Decided |
-| Order of the event list | All events, earliest start first, so past events come first | Status filter and sorting belong to T13 | Decided, until T13 |
+| Order of the event list | Earliest start first. Since T13, only upcoming and ongoing events at first | See T13 | Decided |
 | Extras in the design | No photos, "Next up" banner or owner actions on these pages | The SPEC doesn't ask for them | Decided |
 
 ## T7 Create, view and edit events (M2)
@@ -74,4 +74,7 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | `from` and `to` in `GET /events` | Find events that take place at any time in this period, not only those that start in it. `to` before `from` gives `400` | A long event is also interesting on its second day. A wrong period would otherwise find wrong events | Decided |
 | Status filter in the API | `withStatus` in `events.repository.ts` repeats the rules of `deriveEventStatus` as database conditions. Change both together | The status isn't stored, and filtering after the query would break the pages | Decided |
 | Own events | All filters also work with `owner=me` | "My events" can use them | Decided |
+| First view of the event list | Upcoming and ongoing events, earliest start first. "Clear filters" returns to it, and so does unticking every status | As in the design. Users don't start with old events | Decided |
+| Filters in the web app | `useEventFilters.ts` keeps them in the URL, in the same way as `useParticipantFilters.ts` (T10). Both could become one shared hook later | T15 still works on the participant list, so it wasn't changed now | Decided |
+| Several choices and days | `MultiSelect.tsx` and `DateFilter.tsx` in `features/events/` can be reused, for example in "My events" | They don't depend on the event list | Decided |
 | Pull requests | Two: first the API, then the page | Keeps each one small enough to review | Decided |
