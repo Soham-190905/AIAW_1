@@ -1,7 +1,9 @@
 import {
+  registrationSchema,
   registrationListQuerySchema,
   type ItemResponse,
   type PagedResponse,
+  type RegistrationInput,
   type RegistrationDto,
 } from '@event-portal/shared';
 import type { Request, Response } from 'express';
@@ -10,6 +12,15 @@ import * as service from './registrations.service';
 
 /** The export has the same filters and sorting as the list, but no pages. */
 const exportQuerySchema = registrationListQuerySchema.omit({ page: true, pageSize: true });
+
+export async function createRegistration(
+  req: Request<{ id: string }, ItemResponse<RegistrationDto>, RegistrationInput>,
+  res: Response<ItemResponse<RegistrationDto>>,
+) {
+  const input = registrationSchema.parse(req.body);
+  const registration = await service.createRegistration(req.params.id, input, currentUser(req));
+  res.status(201).json({ data: registration });
+}
 
 export async function listRegistrations(
   req: Request<{ id: string }>,
