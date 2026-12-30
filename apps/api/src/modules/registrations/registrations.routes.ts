@@ -11,3 +11,15 @@ registrationsRouter.get(
   requireRole(Role.ORGANIZER),
   controller.listRegistrations,
 );
+
+registrationsRouter.get(
+  '/events/:id/registrations/export',
+  requireRole(Role.ORGANIZER),
+  controller.exportRegistrations,
+);
+
+registrationsRouter.post(
+  '/registrations/:id/cancel',
+  requireRole(Role.ORGANIZER),
+  controller.cancelRegistration,
+);
