@@ -35,3 +35,23 @@ export async function fetchRegistrations(
   });
   return response.data;
 }
+
+/** Every registration that matches the filters, on all pages. */
+export async function fetchRegistrationsCsv(
+  eventId: string,
+  { search, status, sortBy, order }: RegistrationListQuery,
+): Promise<string> {
+  const response = await apiRequest<string>({
+    url: `/events/${encodeURIComponent(eventId)}/registrations/export`,
+    params: { search, status, sortBy, order },
+  });
+  return response.data;
+}
+
+export async function cancelRegistration(id: string): Promise<RegistrationDto> {
+  const response = await apiRequest<ItemResponse<RegistrationDto>>({
+    method: 'POST',
+    url: `/registrations/${encodeURIComponent(id)}/cancel`,
+  });
+  return response.data.data;
+}

@@ -47,7 +47,9 @@ export function ConfirmationDialog({
         {children}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel} disabled={loading}>
+        {/* The safe choice has the focus, unless there is a field to fill in first. */}
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog must move the focus inside */}
+        <Button onClick={onCancel} disabled={loading} autoFocus={!children}>
           {cancelLabel}
         </Button>
         <Button

@@ -54,6 +54,9 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Dates in the CSV | ISO text in UTC, as in the rest of the API | The API doesn't know the user's time zone | Decided |
 | Encoding of the CSV | UTF-8 with a byte order mark | Otherwise Excel shows letters such as é wrong | Decided |
 | Pull requests | Two: first the API, then the screen | As in T10 | Decided |
+| Focus in confirmation dialogs | `ConfirmationDialog` starts on the safe button, for example "Keep registration". With extra content, such as the reason field of T12, it doesn't | As in the design. Pressing Enter by accident then changes nothing | Decided. **Also affects T12** |
+| Messages after an error | If the API refused the request, its reason. Otherwise the text of the design, which says to try again | Trying again doesn't help after a refusal | Decided |
+| Name of the CSV file | Made by the web app from the event, for example `Startup-Weekend-participants.csv` | The browser can't read the name that the API sends | Decided |
 
 ## T8 Event list and details (M3)
 

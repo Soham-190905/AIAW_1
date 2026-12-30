@@ -1,21 +1,30 @@
 import {
   RegistrationStatus,
+  type EventDto,
   type PageMeta,
   type RegistrationListQuery,
 } from '@event-portal/shared';
 import { Box, Button, Typography } from '@mui/material';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router';
-import { ApiError, queryKeys } from '../../shared/api';
+import { ApiError } from '../../shared/api';
 import { EmptyState, ErrorState, LoadingState, Pagination } from '../../shared/components';
 import { useDebounce } from '../../shared/hooks/useDebounce';
 import { ParticipantFilters } from './ParticipantFilters';
 import { ParticipantTable } from './ParticipantTable';
-import { fetchRegistrations } from './registrationsApi';
+import { participantsQuery } from './participantsQuery';
 import { useParticipantFilters } from './useParticipantFilters';
 
-export function ParticipantList({ eventId }: { eventId: string }) {
+export function ParticipantList({ event }: { event: EventDto }) {
   const { filters, change, searchText, setSearchText } = useParticipantFilters();
+  const list = useRef<HTMLDivElement>(null);
+  const [cancellations, setCancellations] = useState(0);
+
+  // The button that was used disappears, so keyboard and screen reader users continue here.
+  useEffect(() => {
+    if (cancellations > 0) list.current?.focus();
+  }, [cancellations]);
 
   return (
     <>
@@ -25,31 +34,31 @@ export function ParticipantList({ eventId }: { eventId: string }) {
         searchText={searchText}
         onSearchTextChange={setSearchText}
       />
-      <Results
-        eventId={eventId}
-        filters={filters}
-        onPageChange={(page) => change({ page })}
-        onClearSearch={() => setSearchText('')}
-      />
+      <Box ref={list} role="region" aria-label="Participant list" tabIndex={-1}>
+        <Results
+          event={event}
+          filters={filters}
+          onPageChange={(page) => change({ page })}
+          onClearSearch={() => setSearchText('')}
+          onCancelled={() => setCancellations((count) => count + 1)}
+        />
+      </Box>
     </>
   );
 }
 
 interface ResultsProps {
-  eventId: string;
+  event: EventDto;
   filters: RegistrationListQuery;
   onPageChange: (page: number) => void;
   onClearSearch: () => void;
+  onCancelled: () => void;
 }
 
-function Results({ eventId, filters, onPageChange, onClearSearch }: ResultsProps) {
-  const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
-    queryKey: queryKeys.registrations.list(eventId, filters),
-    queryFn: () => fetchRegistrations(eventId, filters),
-    // The old rows stay until the new ones are there, so the page doesn't jump.
-    placeholderData: keepPreviousData,
-    retry: false,
-  });
+function Results({ event, filters, onPageChange, onClearSearch, onCancelled }: ResultsProps) {
+  const { data, error, isFetching, isPlaceholderData, refetch } = useQuery(
+    participantsQuery(event.id, filters),
+  );
 
   // Only when loading takes longer, otherwise the list blinks on every change.
   const isSlow = useDebounce(isPlaceholderData, 300) && isPlaceholderData;
@@ -75,7 +84,7 @@ function Results({ eventId, filters, onPageChange, onClearSearch }: ResultsProps
   }
   return (
     <Box aria-busy={isPlaceholderData} sx={{ opacity: isSlow ? 0.6 : 1 }}>
-      <ParticipantTable registrations={data.data} />
+      <ParticipantTable registrations={data.data} event={event} onCancelled={onCancelled} />
       <Typography role="status" variant="body2" color="textSecondary" sx={{ mt: 2 }}>
         {describeRange(data.meta, data.data.length)}
       </Typography>

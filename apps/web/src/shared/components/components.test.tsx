@@ -62,7 +62,7 @@ describe('ConfirmationDialog', () => {
         onCancel={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Delete event' })).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Keep event' })).toHaveFocus();
     expect(onConfirm).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
