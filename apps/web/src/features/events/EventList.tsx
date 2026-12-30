@@ -1,32 +1,43 @@
-import { pagingSchema } from '@event-portal/shared';
+import type { EventListQuery } from '@event-portal/shared';
 import { Box, Button } from '@mui/material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
 import { queryKeys } from '../../shared/api';
 import { EmptyState, ErrorState, LoadingState, Pagination } from '../../shared/components';
 import { errorMessage } from '../auth/errorMessage';
 import { EventCard } from './EventCard';
+import { EventFilters } from './EventFilters';
 import { fetchEvents } from './eventsApi';
-
-/** Anything in the URL that isn't a page number opens page 1. */
-const pageSchema = pagingSchema.shape.page.catch(1);
+import { useEventFilters } from './useEventFilters';
 
 export function EventList() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const page = pageSchema.parse(searchParams.get('page') ?? undefined);
+  const { filters, change, clear, searchText, setSearchText } = useEventFilters();
+
+  return (
+    <>
+      <EventFilters
+        filters={filters}
+        onChange={change}
+        onClear={clear}
+        searchText={searchText}
+        onSearchTextChange={setSearchText}
+      />
+      <Results filters={filters} onPageChange={(page) => change({ page })} />
+    </>
+  );
+}
+
+interface ResultsProps {
+  filters: EventListQuery;
+  onPageChange: (page: number) => void;
+}
+
+function Results({ filters, onPageChange }: ResultsProps) {
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: queryKeys.events.list({ page }),
-    queryFn: () => fetchEvents({ page }),
+    queryKey: queryKeys.events.list(filters),
+    queryFn: () => fetchEvents(filters),
     // The old page stays until the next one is there, so the page buttons don't jump.
     placeholderData: keepPreviousData,
   });
-
-  // Changes only the page, so other values in the URL are kept.
-  const openPage = (nextPage: number) =>
-    setSearchParams((params) => {
-      params.set('page', String(nextPage));
-      return params;
-    });
 
   if (!data) {
     return error && !isFetching ? (
@@ -40,8 +51,8 @@ export function EventList() {
   if (meta.total === 0) {
     return (
       <EmptyState
-        title="No events yet"
-        description="New events appear here as soon as an organizer adds them."
+        title="No events found"
+        description="Change the filters, or clear them to see all upcoming and ongoing events."
       />
     );
   }
@@ -50,7 +61,7 @@ export function EventList() {
       <EmptyState
         title="No events on this page"
         action={
-          <Button variant="outlined" onClick={() => openPage(1)}>
+          <Button variant="outlined" onClick={() => onPageChange(1)}>
             Go to the first page
           </Button>
         }
@@ -78,7 +89,7 @@ export function EventList() {
           </li>
         ))}
       </Box>
-      <Pagination page={page} pageCount={meta.totalPages} onChange={openPage} />
+      <Pagination page={filters.page} pageCount={meta.totalPages} onChange={onPageChange} />
     </>
   );
 }

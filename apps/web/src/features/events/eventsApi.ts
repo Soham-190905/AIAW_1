@@ -7,10 +7,16 @@ import type {
 } from '@event-portal/shared';
 import { ApiError, apiRequest } from '../../shared/api';
 
-export async function fetchEvents(
-  query: Pick<EventListQuery, 'page' | 'owner'>,
-): Promise<PagedResponse<EventDto>> {
-  const response = await apiRequest<PagedResponse<EventDto>>({ url: '/events', params: query });
+export async function fetchEvents({
+  category,
+  status,
+  ...query
+}: Partial<EventListQuery>): Promise<PagedResponse<EventDto>> {
+  const response = await apiRequest<PagedResponse<EventDto>>({
+    url: '/events',
+    // The API expects several values separated by commas.
+    params: { ...query, category: category?.join(), status: status?.join() },
+  });
   return response.data;
 }
 

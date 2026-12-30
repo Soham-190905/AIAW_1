@@ -1,4 +1,4 @@
-import type { EventCategory, EventDto } from '@event-portal/shared';
+import type { EventCategory, EventDto, EventStatus } from '@event-portal/shared';
 import dayjs from 'dayjs';
 
 export const CATEGORY_LABELS: Record<EventCategory, string> = {
@@ -10,6 +10,13 @@ export const CATEGORY_LABELS: Record<EventCategory, string> = {
   SEMINAR: 'Seminar',
   SOCIAL: 'Social',
   OTHER: 'Other',
+};
+
+export const STATUS_LABELS: Record<EventStatus, string> = {
+  UPCOMING: 'Upcoming',
+  ONGOING: 'Ongoing',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
 };
 
 const DATE = 'ddd D MMM YYYY';
