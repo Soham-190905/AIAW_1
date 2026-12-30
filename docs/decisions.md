@@ -118,3 +118,5 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Numbers in `GET /dashboard` | One query loads all own events, and every number is counted from that list | The numbers always agree with each other, and the status rules aren't written again | Decided |
 | `registrationsPerEvent` | Every own event, also completed and cancelled ones, earliest start first | As in the design | Decided |
 | Pull requests | Two: first the API, then the page | Keeps each one small enough to review | Decided |
+| Chart of registrations and capacity | One bar per event that fills up to its own capacity (`LinearProgress`), as in the design. `@mui/x-charts` isn't used | On a shared scale, one event with 300 seats made all other bars too small to read | Decided. **The package can be removed if nobody else needs it** |
+| Dashboard without events | One message instead of six zeros and an empty chart | As in the design | Decided |
