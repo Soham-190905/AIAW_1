@@ -202,6 +202,44 @@ describe('protected pages', () => {
   });
 });
 
+describe('pages of the other role', () => {
+  it.each([
+    ['/organizer/events', participant],
+    ['/organizer/events/new', participant],
+    ['/organizer/events/1/edit', participant],
+    ['/organizer/events/1/registrations', participant],
+    ['/events/1/register', organizer],
+  ])('%s shows "No access" and leads back to the start page', async (path, user) => {
+    openLoggedIn(path, user);
+    expect(await heading('No access')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Go to start page' }));
+    const startPage = user.role === Role.ORGANIZER ? 'Dashboard' : 'Events';
+    expect(await heading(startPage)).toBeInTheDocument();
+  });
+
+  it('/dashboard sends participants to the events', async () => {
+    openLoggedIn('/dashboard');
+    expect(await heading('Events')).toBeInTheDocument();
+  });
+
+  it('stay closed when the login page was opened by such a URL', async () => {
+    server.use(http.post(url('/auth/login'), () => sessionOf(participant)));
+    open('/organizer/events');
+    await fillLogin();
+    expect(await heading('No access')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/dashboard', 'Dashboard'],
+    ['/organizer/events', 'My events'],
+    ['/organizer/events/new', 'Create event'],
+  ])('%s opens for organizers', async (path, title) => {
+    openLoggedIn(path, organizer);
+    expect(await heading(title)).toBeInTheDocument();
+  });
+});
+
 describe('session', () => {
   it('is kept after a refresh', async () => {
     openLoggedIn('/events');

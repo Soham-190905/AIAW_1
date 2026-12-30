@@ -175,7 +175,7 @@ describe('event list', () => {
   it('says so when there are no events', async () => {
     answerList([], { totalPages: 0 });
     open('/events');
-    expect(await screen.findByText('No events yet')).toBeInTheDocument();
+    expect(await screen.findByText('No events found')).toBeInTheDocument();
   });
 
   it('shows an error, and Retry loads the events', async () => {
