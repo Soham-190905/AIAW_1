@@ -1,4 +1,5 @@
 import {
+  cancelEventSchema,
   createEventSchema,
   eventListQuerySchema,
   updateEventSchema,
@@ -33,4 +34,18 @@ export async function updateEvent(
 ) {
   const input = updateEventSchema.parse(req.body);
   res.json({ data: await service.updateEvent(req.params.id, input, currentUser(req)) });
+}
+
+export async function cancelEvent(
+  req: Request<{ id: string }>,
+  res: Response<ItemResponse<EventDto>>,
+) {
+  // The reason is optional, so the request can also come without a body.
+  const input = cancelEventSchema.parse(req.body ?? {});
+  res.json({ data: await service.cancelEvent(req.params.id, input, currentUser(req)) });
+}
+
+export async function deleteEvent(req: Request<{ id: string }>, res: Response<void>) {
+  await service.deleteEvent(req.params.id, currentUser(req));
+  res.status(204).end();
 }

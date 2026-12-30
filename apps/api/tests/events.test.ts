@@ -541,3 +541,196 @@ describe('PUT /events/:id', () => {
     expect(wrongFields(response)).toEqual(['name', 'endAt']);
   });
 });
+
+/** Registers someone while `send` is waiting for the locked event, and returns its answer. */
+async function whileRegistering<T>(event: Event, send: () => Promise<T>): Promise<T> {
+  const participant = await createUser();
+  let pending: Promise<T> | undefined;
+  await withTransaction(async (tx) => {
+    await tx.event.update({ where: { id: event.id }, data: { activeCount: { increment: 1 } } });
+    pending = send();
+    // Gives the request time to reach the locked row before this transaction ends.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await tx.registration.create({
+      data: {
+        eventId: event.id,
+        userId: participant.id,
+        status: RegistrationStatus.ACTIVE,
+        fullName: participant.name,
+        email: participant.email,
+        phone: '+491234567890',
+        organization: 'Test Organization',
+        designation: 'Tester',
+        consentAccepted: true,
+        registeredAt: new Date(),
+      },
+    });
+  });
+  if (!pending) throw new Error('Nothing was sent');
+  return pending;
+}
+
+const findEvent = ({ id }: Event) => prisma.event.findUnique({ where: { id } });
+const findRegistrations = ({ id }: Event) =>
+  prisma.registration.findMany({ where: { eventId: id } });
+
+describe('POST /events/:id/cancel', () => {
+  const cancel = (user: { id: string }, { id }: { id: string }, body?: object) =>
+    as(user).post(`/events/${id}/cancel`).send(body);
+
+  it('cancels the event with a reason and keeps it', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const response = await cancel(organizer, event, { reason: '  Storm  ' });
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      id: event.id,
+      status: 'CANCELLED',
+      cancelledAt: expect.any(String),
+      cancellationReason: 'Storm',
+    });
+
+    const saved = await as(organizer).get(`/events/${event.id}`);
+    expect(saved.body.data).toEqual(response.body.data);
+  });
+
+  it.each([undefined, {}, { reason: '' }])('needs no reason: %o', async (body) => {
+    const organizer = await createOrganizer();
+    const response = await cancel(organizer, await createEvent(organizer), body);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ status: 'CANCELLED', cancellationReason: null });
+  });
+
+  it('refuses a reason that is too long', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const response = await cancel(organizer, event, { reason: 'x'.repeat(301) });
+    expect(response.status).toBe(400);
+    expect(wrongFields(response)).toEqual(['reason']);
+    expect(await findEvent(event)).toEqual(event);
+  });
+
+  it('cancels the active registrations of this event only', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const other = await createEvent(organizer);
+    const participant = await createUser();
+    await createRegistration(event, participant);
+    await createRegistration(event, await createUser());
+    const earlier = await createRegistration(
+      event,
+      await createUser(),
+      RegistrationStatus.CANCELLED,
+    );
+    const elsewhere = await createRegistration(other, participant);
+
+    const response = await cancel(organizer, event);
+    expect(response.body.data).toMatchObject({ activeRegistrations: 0, availableSeats: 10 });
+
+    const registrations = await findRegistrations(event);
+    expect(registrations.map(({ status }) => status)).toEqual(Array(3).fill('CANCELLED'));
+    expect(registrations.every(({ cancelledAt }) => cancelledAt !== null)).toBe(true);
+    // A registration that was cancelled before keeps its date.
+    expect(registrations).toContainEqual(earlier);
+    expect(await findRegistrations(other)).toEqual([elsewhere]);
+    expect((await findEvent(other))?.activeCount).toBe(1);
+  });
+
+  it('also cancels a registration that is being saved at the same moment', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const response = await whileRegistering(event, async () => cancel(organizer, event));
+    expect(response.status).toBe(200);
+    expect(response.body.data.activeRegistrations).toBe(0);
+    expect(await findRegistrations(event)).toMatchObject([{ status: 'CANCELLED' }]);
+  });
+
+  it('cancels an ongoing event', async () => {
+    const organizer = await createOrganizer();
+    const times = { startAt: daysFromNow(-1), endAt: daysFromNow(1) };
+    const response = await cancel(organizer, await createEvent(organizer, times));
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    ['completed', { startAt: daysFromNow(-2), endAt: daysFromNow(-1) }],
+    ['cancelled', { cancelledAt: new Date(), cancellationReason: 'Storm' }],
+  ])('refuses to cancel a %s event', async (_status, data) => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer, data);
+    const response = await cancel(organizer, event, { reason: 'Other' });
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_NOT_CANCELLABLE');
+    expect(await findEvent(event)).toEqual(event);
+  });
+
+  it('allows only the owner', async () => {
+    const event = await createEvent(await createOrganizer());
+    expect((await anonymous.post(`/events/${event.id}/cancel`)).status).toBe(401);
+    for (const user of [await createOrganizer(), await createUser()]) {
+      const response = await cancel(user, event);
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('FORBIDDEN');
+    }
+    expect(await findEvent(event)).toEqual(event);
+  });
+
+  it('answers 404 for an unknown event', async () => {
+    expect((await cancel(await createOrganizer(), { id: randomUUID() })).status).toBe(404);
+  });
+});
+
+describe('DELETE /events/:id', () => {
+  const remove = (user: { id: string }, { id }: { id: string }) => as(user).delete(`/events/${id}`);
+
+  it('deletes an event with its cancelled registrations', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    await createRegistration(event, await createUser(), RegistrationStatus.CANCELLED);
+
+    const response = await remove(organizer, event);
+    expect(response.status).toBe(204);
+    expect(response.body).toEqual({});
+    expect((await as(organizer).get(`/events/${event.id}`)).status).toBe(404);
+    expect(await findRegistrations(event)).toEqual([]);
+  });
+
+  it('refuses with active registrations, until the event is cancelled', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    await createRegistration(event, await createUser());
+
+    const refused = await remove(organizer, event);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('EVENT_HAS_ACTIVE_REGISTRATIONS');
+    expect(refused.body.error.message).toContain('Cancel it instead');
+    expect(await findRegistrations(event)).toHaveLength(1);
+
+    await as(organizer).post(`/events/${event.id}/cancel`);
+    expect((await remove(organizer, event)).status).toBe(204);
+  });
+
+  it('counts a registration that is being saved at the same moment', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer);
+    const response = await whileRegistering(event, async () => remove(organizer, event));
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_HAS_ACTIVE_REGISTRATIONS');
+    expect(await findRegistrations(event)).toMatchObject([{ status: 'ACTIVE' }]);
+  });
+
+  it('allows only the owner', async () => {
+    const event = await createEvent(await createOrganizer());
+    expect((await anonymous.delete(`/events/${event.id}`)).status).toBe(401);
+    for (const user of [await createOrganizer(), await createUser()]) {
+      const response = await remove(user, event);
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('FORBIDDEN');
+    }
+    expect(await findEvent(event)).toEqual(event);
+  });
+
+  it('answers 404 for an unknown event', async () => {
+    expect((await remove(await createOrganizer(), { id: randomUUID() })).status).toBe(404);
+  });
+});

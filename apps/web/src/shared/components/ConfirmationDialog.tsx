@@ -6,11 +6,14 @@ import {
   DialogContentText,
   DialogTitle,
 } from '@mui/material';
+import type { ReactNode } from 'react';
 
 type ConfirmationDialogProps = {
   open: boolean;
   title: string;
   message: string;
+  /** Shown below the message, for example a field. */
+  children?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   /** For actions that take something away: the confirm button is red. */
@@ -24,6 +27,7 @@ export function ConfirmationDialog({
   open,
   title,
   message,
+  children,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
@@ -40,6 +44,7 @@ export function ConfirmationDialog({
       <DialogTitle id="confirmation-title">{title}</DialogTitle>
       <DialogContent>
         <DialogContentText>{message}</DialogContentText>
+        {children}
       </DialogContent>
       <DialogActions>
         <Button onClick={onCancel} disabled={loading}>

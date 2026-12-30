@@ -2,6 +2,7 @@ import {
   deriveEventStatus,
   EventStatus,
   Role,
+  type CancelEventInput,
   type CreateEventInput,
   type EventDetailsDto,
   type EventDto,
@@ -13,6 +14,7 @@ import {
 import { AppError } from '../../errors/AppError';
 import { toPageMeta, toRange } from '../../lib/paging';
 import { withTransaction } from '../../lib/transaction';
+import type { Prisma } from '../../generated/prisma/client';
 import { toEventDto, toMyRegistration } from './events.mapper';
 import * as repository from './events.repository';
 
@@ -51,14 +53,44 @@ export async function createEvent(input: CreateEventInput, user: UserDto): Promi
 
 export function updateEvent(id: string, input: UpdateEventInput, user: UserDto): Promise<EventDto> {
   return withTransaction(async (tx) => {
-    const event = await repository.lockEvent(tx, id);
-    if (!event) throw new AppError('NOT_FOUND');
-    if (event.organizerId !== user.id) throw new AppError('FORBIDDEN');
-
+    const event = await lockOwnEvent(tx, id, user);
     const now = new Date();
     assertCanUpdate(event, input, now);
     return toEventDto(await repository.updateEvent(tx, id, input), now);
   });
+}
+
+export function cancelEvent(id: string, input: CancelEventInput, user: UserDto): Promise<EventDto> {
+  return withTransaction(async (tx) => {
+    const event = await lockOwnEvent(tx, id, user);
+    const now = new Date();
+    if (!isUpcomingOrOngoing(event, now)) throw new AppError('EVENT_NOT_CANCELLABLE');
+    return toEventDto(await repository.cancelEvent(tx, id, input, now), now);
+  });
+}
+
+export function deleteEvent(id: string, user: UserDto): Promise<void> {
+  return withTransaction(async (tx) => {
+    const event = await lockOwnEvent(tx, id, user);
+    if (event.activeCount > 0) throw new AppError('EVENT_HAS_ACTIVE_REGISTRATIONS');
+    await repository.deleteEvent(tx, id);
+  });
+}
+
+async function lockOwnEvent(
+  tx: Prisma.TransactionClient,
+  id: string,
+  user: UserDto,
+): Promise<repository.EventWithOrganizer> {
+  const event = await repository.lockEvent(tx, id);
+  if (!event) throw new AppError('NOT_FOUND');
+  if (event.organizerId !== user.id) throw new AppError('FORBIDDEN');
+  return event;
+}
+
+function isUpcomingOrOngoing(event: repository.EventWithOrganizer, now: Date): boolean {
+  const status = deriveEventStatus(event, now);
+  return status === EventStatus.UPCOMING || status === EventStatus.ONGOING;
 }
 
 /** SPEC 4.4 and 5. */
@@ -67,14 +99,11 @@ function assertCanUpdate(
   input: UpdateEventInput,
   now: Date,
 ): void {
-  const status = deriveEventStatus(event, now);
-  if (status !== EventStatus.UPCOMING && status !== EventStatus.ONGOING) {
-    throw new AppError('EVENT_NOT_EDITABLE');
-  }
+  if (!isUpcomingOrOngoing(event, now)) throw new AppError('EVENT_NOT_EDITABLE');
 
   const startAt = new Date(input.startAt);
   if (startAt.getTime() !== event.startAt.getTime()) {
-    if (status === EventStatus.ONGOING) {
+    if (deriveEventStatus(event, now) === EventStatus.ONGOING) {
       throw wrongStart('The start cannot be changed once the event has started');
     }
     if (startAt <= now) throw wrongStart('The start must be in the future');
