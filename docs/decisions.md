@@ -46,6 +46,15 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Numbers on the tabs | None, unlike the design | The API contract doesn't return these counts | Decided |
 | Cancel and Export CSV | Not in T10 | They belong to T15, which can reuse the filters in `registrations.repository.ts` | Decided |
 
+## T15 Cancel registration and CSV (M5)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Phone numbers in the CSV | A number such as `+49123` is exported as `'+49123` | The contract asks for the `'` before every value that starts with `+` | Decided |
+| Dates in the CSV | ISO text in UTC, as in the rest of the API | The API doesn't know the user's time zone | Decided |
+| Encoding of the CSV | UTF-8 with a byte order mark | Otherwise Excel shows letters such as é wrong | Decided |
+| Pull requests | Two: first the API, then the screen | As in T10 | Decided |
+
 ## T8 Event list and details (M3)
 
 | Topic | Decision | Why | Status |
