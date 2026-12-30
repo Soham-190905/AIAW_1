@@ -16,6 +16,15 @@ const names = (response: { body: { data: { fullName: string }[] } }) =>
   response.body.data.map(({ fullName }) => fullName);
 
 const listPath = (event: { id: string }, query = '') => `/events/${event.id}/registrations${query}`;
+const registrationPath = (event: { id: string }) => `/events/${event.id}/registrations`;
+
+const registrationInput = {
+  fullName: 'Asha Rao',
+  phone: '+491234567890',
+  organization: 'Example University',
+  designation: 'Student',
+  consentAccepted: true,
+};
 
 async function createOwnEvent() {
   const organizer = await createOrganizer();
@@ -35,6 +44,175 @@ async function registerAll(
     });
   }
 }
+
+describe('POST /events/:id/registrations', () => {
+  it('requires an authenticated participant', async () => {
+    const { event } = await createOwnEvent();
+
+    expect((await anonymous.post(registrationPath(event)).send(registrationInput)).status).toBe(
+      401,
+    );
+    expect(
+      (
+        await as(await createOrganizer())
+          .post(registrationPath(event))
+          .send(registrationInput)
+      ).status,
+    ).toBe(403);
+  });
+
+  it('creates a trimmed registration for the current participant and updates the count', async () => {
+    const { event } = await createOwnEvent();
+    const participant = await createUser({ name: 'Asha Rao', email: 'asha@demo.test' });
+    const response = await as(participant)
+      .post(registrationPath(event))
+      .send({
+        ...registrationInput,
+        fullName: '  Asha Rao  ',
+        phone: ' +491234567890 ',
+        organization: ' Example University ',
+        designation: ' Student ',
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toMatchObject({
+      eventId: event.id,
+      fullName: 'Asha Rao',
+      email: participant.email,
+      phone: '+491234567890',
+      organization: 'Example University',
+      designation: 'Student',
+      status: RegistrationStatus.ACTIVE,
+      cancelledAt: null,
+    });
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toMatchObject({
+      activeCount: 1,
+    });
+    expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(1);
+  });
+
+  it('rejects invalid input without changing the event count', async () => {
+    const { event } = await createOwnEvent();
+    const participant = await createUser();
+    const response = await as(participant)
+      .post(registrationPath(event))
+      .send({ ...registrationInput, phone: '123' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details).toContainEqual(expect.objectContaining({ field: 'phone' }));
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toMatchObject({
+      activeCount: 0,
+    });
+    expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(0);
+  });
+
+  it('rejects an active duplicate without changing the event count', async () => {
+    const { event } = await createOwnEvent();
+    const participant = await createUser();
+    await createRegistration(event, participant);
+
+    const response = await as(participant).post(registrationPath(event)).send(registrationInput);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('DUPLICATE_REGISTRATION');
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toMatchObject({
+      activeCount: 1,
+    });
+    expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(1);
+  });
+
+  it('reactivates a cancelled registration in place when a seat is available', async () => {
+    const { event } = await createOwnEvent();
+    const participant = await createUser();
+    const previous = await createRegistration(event, participant, RegistrationStatus.CANCELLED);
+    const response = await as(participant)
+      .post(registrationPath(event))
+      .send({ ...registrationInput, fullName: 'Updated Name' });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toMatchObject({
+      id: previous.id,
+      eventId: event.id,
+      fullName: 'Updated Name',
+      status: RegistrationStatus.ACTIVE,
+      cancelledAt: null,
+    });
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toMatchObject({
+      activeCount: 1,
+    });
+    expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(1);
+  });
+
+  it('rejects a full event without changing its count', async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer, { capacity: 1 });
+    await createRegistration(event, await createUser());
+    const participant = await createUser();
+
+    const response = await as(participant).post(registrationPath(event)).send(registrationInput);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_FULL');
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toMatchObject({
+      activeCount: 1,
+    });
+    expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(1);
+  });
+
+  it('rejects ongoing, completed and cancelled events', async () => {
+    const organizer = await createOrganizer();
+    const events = [
+      await createEvent(organizer, {
+        startAt: daysFromNow(-1),
+        endAt: daysFromNow(1),
+      }),
+      await createEvent(organizer, {
+        startAt: daysFromNow(-2),
+        endAt: daysFromNow(-1),
+      }),
+      await createEvent(organizer, { cancelledAt: new Date() }),
+    ];
+
+    for (const event of events) {
+      const response = await as(await createUser())
+        .post(registrationPath(event))
+        .send(registrationInput);
+      expect(response.status).toBe(409);
+      expect(response.body.error.code).toBe('EVENT_NOT_OPEN');
+    }
+
+    expect(await prisma.registration.count()).toBe(0);
+  });
+
+  it('returns not found for a missing event', async () => {
+    const response = await as(await createUser())
+      .post(registrationPath({ id: randomUUID() }))
+      .send(registrationInput);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('accepts only one request for the final seat', { timeout: 30_000 }, async () => {
+    const organizer = await createOrganizer();
+    const event = await createEvent(organizer, { capacity: 1 });
+    const participants = await Promise.all(Array.from({ length: 5 }, () => createUser()));
+
+    const responses = await Promise.all(
+      participants.map((participant) =>
+        as(participant).post(registrationPath(event)).send(registrationInput),
+      ),
+    );
+
+    expect(responses.filter(({ status }) => status === 201)).toHaveLength(1);
+    expect(responses.filter(({ body }) => body.error?.code === 'EVENT_FULL')).toHaveLength(4);
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toMatchObject({
+      activeCount: 1,
+    });
+    expect(await prisma.registration.count({ where: { eventId: event.id } })).toBe(1);
+  });
+});
 
 describe('GET /events/:id/registrations', () => {
   it('needs a login', async () => {
