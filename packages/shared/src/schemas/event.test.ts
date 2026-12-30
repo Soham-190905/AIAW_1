@@ -148,11 +148,26 @@ describe('eventListQuerySchema', () => {
     });
   });
 
+  it('limits the search to 255 characters', () => {
+    const accepts = (length: number) =>
+      eventListQuerySchema.safeParse({ search: 'a'.repeat(length) }).success;
+    expect(accepts(255)).toBe(true);
+    expect(accepts(256)).toBe(false);
+  });
+
+  it('refuses a period that ends before it starts', () => {
+    const [first, second] = ['2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z'];
+    expect(wrongFields(eventListQuerySchema, { from: second, to: first })).toEqual(['to']);
+    expect(wrongFields(eventListQuerySchema, { from: first, to: second })).toEqual([]);
+    expect(wrongFields(eventListQuerySchema, { from: first, to: first })).toEqual([]);
+  });
+
   it.each([
     { owner: 'someone' },
     { category: 'WORKSHOP,PARTY' },
     { status: 'OPEN' },
     { from: 'yesterday' },
+    { from: '0000-12-31T23:59:59Z' },
     { sortBy: 'venue' },
     { order: 'up' },
     { pageSize: '101' },
