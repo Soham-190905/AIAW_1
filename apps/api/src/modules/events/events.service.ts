@@ -18,15 +18,18 @@ import type { Prisma } from '../../generated/prisma/client';
 import { toEventDto, toMyRegistration } from './events.mapper';
 import * as repository from './events.repository';
 
-type ListQuery = Pick<EventListQuery, 'page' | 'pageSize' | 'owner'>;
-
 export async function listEvents(
-  query: ListQuery,
+  query: EventListQuery,
   user: UserDto,
 ): Promise<PagedResponse<EventDto>> {
   const organizerId = query.owner === 'me' ? user.id : undefined;
-  const { events, total } = await repository.findEvents({ organizerId }, toRange(query));
+  // The same moment for the filter and the answer, so that their statuses always agree.
   const now = new Date();
+  const { events, total } = await repository.findEvents(
+    { ...query, organizerId },
+    toRange(query),
+    now,
+  );
   return {
     data: events.map((event) => toEventDto(event, now)),
     meta: toPageMeta(query, total),

@@ -15,8 +15,8 @@ Choices we made while building that the other documents don't cover. Read the ge
 
 | Topic | Decision | Why | Status |
 |---|---|---|---|
-| Text search in the API | Escape `%`, `_` and `[` before a Prisma `contains`. Example: `escapeWildcards` in `registrations.repository.ts` | SQL Server reads them as wildcards and Prisma doesn't escape them. Searching for `_` found everyone | Decided in T10. **Also needed in T13** |
-| Length of a search | At most 255 characters (`MAX_SEARCH_LENGTH`), checked in the shared schema. Longer gives `400` | A text of about 4000 characters caused a database error (`500`) | Decided in T10. **Also needed in T13** |
+| Text search in the API | Escape `%`, `_` and `[` before a Prisma `contains`. Use `escapeWildcards` from `apps/api/src/lib/search.ts` | SQL Server reads them as wildcards and Prisma doesn't escape them. Searching for `_` found everyone | Decided in T10 |
+| Length of a search | At most 255 characters. Use `searchSchema` from `packages/shared`. Longer gives `400` | A text of about 4000 characters caused a database error (`500`) | Decided in T10 |
 | Order of lists | Always add the ID as the last sorting | Otherwise rows with the same value can appear on two pages | Decided in S11 |
 | Pages in the web app | A small file in `pages/`, with its parts in `features/<area>/` | T6 did it this way, and `router.tsx` rarely has to change | Decided in T6 |
 
@@ -77,3 +77,12 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Deleting with active registrations | A message suggests cancelling, without a dialog. A completed event says why it can't be deleted. The API checks it too | A completed event can't be cancelled either | Decided |
 | Fields in a confirmation dialog | `ConfirmationDialog` shows optional `children` below the message | Needed for the reason | Decided. **Also useful in T15** |
 | Owner's event page | No Cancel or Delete there | The SPEC describes these actions only for "My events". V-05 is still open | Decided, until V-05 |
+
+## T13 Search, filters, sorting and pagination (M3)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| `from` and `to` in `GET /events` | Find events that take place at any time in this period, not only those that start in it. `to` before `from` gives `400` | A long event is also interesting on its second day. A wrong period would otherwise find wrong events | Decided |
+| Status filter in the API | `withStatus` in `events.repository.ts` repeats the rules of `deriveEventStatus` as database conditions. Change both together | The status isn't stored, and filtering after the query would break the pages | Decided |
+| Own events | All filters also work with `owner=me` | "My events" can use them | Decided |
+| Pull requests | Two: first the API, then the page | Keeps each one small enough to review | Decided |
