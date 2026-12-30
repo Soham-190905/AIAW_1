@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EventCategory, EventStatus } from '../enums';
-import { pagingSchema, requiredText, sortOrderSchema } from './common';
+import { pagingSchema, requiredText, searchSchema, sortOrderSchema } from './common';
 
 const startAtSchema = z.iso.datetime({
   error: 'Enter a valid start date and time',
@@ -63,22 +63,36 @@ export const cancelEventSchema = z.object({
 });
 export type CancelEventInput = z.infer<typeof cancelEventSchema>;
 
-/** Several values in one URL parameter, for example `category=WORKSHOP,MEETUP`. */
+/**
+ * Several values in one URL parameter, for example `category=WORKSHOP,MEETUP`.
+ * Each value is kept once, because SQL Server accepts only about 2100 values in one query.
+ */
 function commaSeparated<T extends z.ZodType<string, string>>(item: T) {
   return z
     .string()
     .transform((text) => text.split(','))
-    .pipe(z.array(item));
+    .pipe(z.array(item).transform((values) => [...new Set(values)]));
 }
 
-export const eventListQuerySchema = pagingSchema.extend({
-  owner: z.literal('me').optional(),
-  search: z.string().trim().optional(),
-  category: commaSeparated(z.enum(EventCategory)).optional(),
-  status: commaSeparated(z.enum(EventStatus)).optional(),
-  from: z.iso.datetime().optional(),
-  to: z.iso.datetime().optional(),
-  sortBy: z.enum(['startAt', 'name', 'capacity']).default('startAt'),
-  order: sortOrderSchema.default('asc'),
-});
+/** SQL Server has no year 0, and would answer with an error. */
+const periodDateSchema = z.iso
+  .datetime()
+  .refine((date) => date >= '0001', 'The year must be 0001 or later');
+
+export const eventListQuerySchema = pagingSchema
+  .extend({
+    owner: z.literal('me').optional(),
+    search: searchSchema.optional(),
+    category: commaSeparated(z.enum(EventCategory)).optional(),
+    status: commaSeparated(z.enum(EventStatus)).optional(),
+    /** With `to`: events that take place at any time in this period. */
+    from: periodDateSchema.optional(),
+    to: periodDateSchema.optional(),
+    sortBy: z.enum(['startAt', 'name', 'capacity']).default('startAt'),
+    order: sortOrderSchema.default('asc'),
+  })
+  .refine(({ from, to }) => !from || !to || new Date(from) <= new Date(to), {
+    path: ['to'],
+    error: 'The end of the period must not be before its start',
+  });
 export type EventListQuery = z.infer<typeof eventListQuerySchema>;

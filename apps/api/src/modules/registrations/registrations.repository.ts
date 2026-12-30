@@ -6,6 +6,7 @@ import {
 } from '@event-portal/shared';
 import type { Prisma, Registration } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
+import { escapeWildcards } from '../../lib/search';
 
 type Filters = Pick<RegistrationListQuery, 'search' | 'status'>;
 type Sorting = Pick<RegistrationListQuery, 'sortBy' | 'order'>;
@@ -88,12 +89,6 @@ function matching(eventId: string, { search, status }: Filters): Prisma.Registra
     OR: contains ? [{ fullName: { contains } }, { email: { contains } }] : undefined,
   };
 }
-
-/** SQL Server reads %, _ and [ as wildcards, and Prisma doesn't escape them. */
-function escapeWildcards(text: string): string {
-  return text.replace(/[%_[]/g, '[$&]');
-}
-
 function registrationData(user: UserDto, input: RegistrationInput, registeredAt: Date) {
   return {
     ...input,

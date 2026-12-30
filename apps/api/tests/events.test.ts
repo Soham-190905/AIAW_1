@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { RegistrationStatus } from '@event-portal/shared';
+import { deriveEventStatus, EventStatus, RegistrationStatus } from '@event-portal/shared';
 import { describe, expect, it } from 'vitest';
 import type { Event } from '../src/generated/prisma/client';
 import { prisma } from '../src/lib/prisma';
 import { withTransaction } from '../src/lib/transaction';
+import { findEvents } from '../src/modules/events/events.repository';
 import {
   createEvent,
   createOrganizer,
@@ -71,11 +72,198 @@ describe('GET /events', () => {
     expect(names(await as(await createUser()).get('/events?owner=me'))).toEqual([]);
   });
 
-  it.each(['page=0', 'page=abc', 'pageSize=101', 'owner=someone'])('refuses %s', async (query) => {
+  it.each([
+    ['part of a name, in any case', 'REACT', ['React Basics']],
+    ['part of a venue', 'lakeside', ['Chess Open']],
+    ['part of a description', 'telescope', ['Star Night']],
+    ['a percent sign', '%', ['100% Design']],
+    ['an underscore', '_', ['Snake_case Talk']],
+    ['a bracket', '[', ['Demo [Beta]']],
+    ['a quote', "o'b", ["O'Brien Talk"]],
+    ['something no event has', 'marathon', []],
+  ])('searches for %s', async (_what, search, expected) => {
+    const organizer = await createOrganizer();
+    await createEvent(organizer, { name: 'React Basics' });
+    await createEvent(organizer, { name: 'Chess Open', venue: 'Lakeside Hall' });
+    await createEvent(organizer, { name: 'Star Night', description: 'Bring your telescope.' });
+    await createEvent(organizer, { name: '100% Design' });
+    await createEvent(organizer, { name: 'Snake_case Talk' });
+    await createEvent(organizer, { name: 'Demo [Beta]' });
+    await createEvent(organizer, { name: "O'Brien Talk" });
+    const response = await as(organizer).get(`/events?search=${encodeURIComponent(search)}`);
+    expect(names(response)).toEqual(expected);
+  });
+
+  it('shows every event for an empty search', async () => {
+    const organizer = await createOrganizer();
+    await createEvent(organizer);
+    expect(names(await as(organizer).get('/events?search=%20'))).toHaveLength(1);
+  });
+
+  it('accepts the longest search, even if it has only wildcards', async () => {
+    const response = await as(await createUser()).get(`/events?search=${'_'.repeat(255)}`);
+    expect(response.status).toBe(200);
+  });
+
+  it('filters by one or more categories', async () => {
+    const organizer = await createOrganizer();
+    for (const category of ['MEETUP', 'SOCIAL', 'WORKSHOP']) {
+      await createEvent(organizer, { name: category, category });
+    }
+    const user = as(organizer);
+    expect(names(await user.get('/events?category=SOCIAL'))).toEqual(['SOCIAL']);
+    const two = await user.get('/events?category=MEETUP,WORKSHOP&sortBy=name');
+    expect(names(two)).toEqual(['MEETUP', 'WORKSHOP']);
+  });
+
+  it.each([
+    ['UPCOMING', ['Upcoming']],
+    ['ONGOING', ['Ongoing']],
+    ['COMPLETED', ['Completed']],
+    ['CANCELLED', ['Cancelled later', 'Cancelled now', 'Cancelled past']],
+    ['UPCOMING,ONGOING', ['Ongoing', 'Upcoming']],
+  ])('filters by the status %s', async (status, expected) => {
+    const organizer = await createOrganizer();
+    const past = { startAt: daysFromNow(-3), endAt: daysFromNow(-2) };
+    const now = { startAt: daysFromNow(-1), endAt: daysFromNow(1) };
+    const cancelledAt = new Date();
+    await createEvent(organizer, { name: 'Upcoming' });
+    await createEvent(organizer, { name: 'Ongoing', ...now });
+    await createEvent(organizer, { name: 'Completed', ...past });
+    // Its dates must not give a cancelled event any other status.
+    await createEvent(organizer, { name: 'Cancelled later', cancelledAt });
+    await createEvent(organizer, { name: 'Cancelled now', ...now, cancelledAt });
+    await createEvent(organizer, { name: 'Cancelled past', ...past, cancelledAt });
+
+    const response = await as(organizer).get(`/events?status=${status}&sortBy=name`);
+    expect(names(response)).toEqual(expected);
+    for (const event of response.body.data) expect(status.split(',')).toContain(event.status);
+  });
+
+  it.each([
+    ['from the last moment', 'from=2027-03-12T18:00:00.000Z', 1],
+    ['from after the end', 'from=2027-03-12T18:00:00.001Z', 0],
+    ['to the first moment', 'to=2027-03-10T09:00:00.000Z', 1],
+    ['to before the start', 'to=2027-03-10T08:59:59.999Z', 0],
+    ['within the event', 'from=2027-03-11T00:00:00.000Z&to=2027-03-11T23:59:59.999Z', 1],
+    ['without milliseconds', 'from=2027-03-11T00:00:00Z', 1],
+  ])('finds events that take place in a period: %s', async (_case, period, count) => {
+    const organizer = await createOrganizer();
+    await createEvent(organizer, {
+      startAt: new Date('2027-03-10T09:00:00.000Z'),
+      endAt: new Date('2027-03-12T18:00:00.000Z'),
+    });
+    const response = await as(organizer).get(`/events?${period}`);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(count);
+  });
+
+  // Without removing the repeated values, these are too many for one query in SQL Server.
+  it.each([
+    ['status', 'ONGOING', 1100],
+    ['category', 'SOCIAL', 2200],
+  ])('accepts a %s that is repeated very often', async (name, value, count) => {
+    const values = Array(count).fill(value).join();
+    const response = await as(await createUser()).get(`/events?${name}=${values}`);
+    expect(response.status).toBe(200);
+  });
+
+  it('sorts by start, name or capacity, in both directions', async () => {
+    const organizer = await createOrganizer();
+    await createEvent(organizer, { name: 'B', capacity: 30, startAt: daysFromNow(1) });
+    await createEvent(organizer, { name: 'C', capacity: 10, startAt: daysFromNow(2) });
+    await createEvent(organizer, { name: 'A', capacity: 20, startAt: daysFromNow(3) });
+    const sorted = async (query: string) => names(await as(organizer).get(`/events?${query}`));
+
+    expect(await sorted('order=desc')).toEqual(['A', 'C', 'B']);
+    expect(await sorted('sortBy=name')).toEqual(['A', 'B', 'C']);
+    expect(await sorted('sortBy=name&order=desc')).toEqual(['C', 'B', 'A']);
+    expect(await sorted('sortBy=capacity')).toEqual(['C', 'A', 'B']);
+    expect(await sorted('sortBy=capacity&order=desc')).toEqual(['B', 'A', 'C']);
+  });
+
+  it('shows events with the same capacity on one page only', async () => {
+    const organizer = await createOrganizer();
+    for (const name of ['One', 'Two', 'Three', 'Four']) await createEvent(organizer, { name });
+    const query = '/events?sortBy=capacity&order=desc&pageSize=2';
+    const first = await as(organizer).get(query);
+    const second = await as(organizer).get(`${query}&page=2`);
+    expect([...names(first), ...names(second)].sort()).toEqual(['Four', 'One', 'Three', 'Two']);
+  });
+
+  it('combines own events, search, filters, sorting and paging', async () => {
+    const organizer = await createOrganizer();
+    for (const name of ['React A', 'React B', 'React C', 'Vue']) {
+      await createEvent(organizer, { name });
+    }
+    await createEvent(organizer, { name: 'React Social', category: 'SOCIAL' });
+    await createEvent(organizer, { name: 'React Off', cancelledAt: new Date() });
+    await createEvent(organizer, {
+      name: 'React Later',
+      startAt: daysFromNow(30),
+      endAt: daysFromNow(31),
+    });
+    await createEvent(await createOrganizer(), { name: 'React Other' });
+
+    const query =
+      '/events?owner=me&search=react&category=WORKSHOP&status=UPCOMING&sortBy=name&order=desc&pageSize=2' +
+      `&from=${daysFromNow(1).toISOString()}&to=${daysFromNow(20).toISOString()}`;
+    const first = await as(organizer).get(query);
+    expect(names(first)).toEqual(['React C', 'React B']);
+    expect(first.body.meta).toEqual({ page: 1, pageSize: 2, total: 3, totalPages: 2 });
+    expect(names(await as(organizer).get(`${query}&page=2`))).toEqual(['React A']);
+  });
+
+  it.each([
+    'page=0',
+    'page=abc',
+    'pageSize=101',
+    'owner=someone',
+    'from=yesterday',
+    'to=2027-13-01T00:00:00Z',
+    'to=2027-01-01T00:00:00Z&from=2027-01-02T00:00:00Z',
+    'from=0000-01-01T00:00:00Z',
+    'category=MEETUP&category=SOCIAL',
+    'sortBy=venue',
+    'order=up',
+    `search=${'a'.repeat(256)}`,
+  ])('refuses %s', async (query) => {
     const response = await as(await createUser()).get(`/events?${query}`);
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
     expect(response.body.error.details[0].field).toBe(query.split('=')[0]);
+  });
+
+  it.each([
+    ['category=MEETUP,PARTY', 'category.1'],
+    ['status=OPEN', 'status.0'],
+    ['status=', 'status.0'],
+  ])('refuses %s and names the wrong value', async (query, field) => {
+    const response = await as(await createUser()).get(`/events?${query}`);
+    expect(response.status).toBe(400);
+    expect(wrongFields(response)).toEqual([field]);
+  });
+});
+
+describe('findEvents', () => {
+  const startAt = new Date('2027-03-10T09:00:00.000Z');
+  const endAt = new Date('2027-03-10T17:00:00.000Z');
+
+  // The API always uses the current time, so only the repository can be tested at an exact moment.
+  it.each([
+    ['just before the start', new Date(startAt.getTime() - 1)],
+    ['at the start', startAt],
+    ['at the end', endAt],
+    ['just after the end', new Date(endAt.getTime() + 1)],
+  ])('finds an event only with the status that it shows: %s', async (_case, now) => {
+    const event = await createEvent(await createOrganizer(), { startAt, endAt });
+    const found = [];
+    for (const status of Object.values(EventStatus)) {
+      const query = { status: [status], sortBy: 'startAt' as const, order: 'asc' as const };
+      const { total } = await findEvents(query, { skip: 0, take: 1 }, now);
+      if (total === 1) found.push(status);
+    }
+    expect(found).toEqual([deriveEventStatus(event, now)]);
   });
 });
 

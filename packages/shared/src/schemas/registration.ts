@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { RegistrationStatus } from '../enums';
 import {
   designationSchema,
-  MAX_SEARCH_LENGTH,
   organizationSchema,
   pagingSchema,
   personNameSchema,
   phoneSchema,
+  searchSchema,
   sortOrderSchema,
 } from './common';
 import { emailSchema } from './auth';
@@ -45,11 +45,7 @@ export const createRegistrationSchema = registrationSchema;
 export type CreateRegistrationInput = RegistrationInput;
 
 export const registrationListQuerySchema = pagingSchema.extend({
-  search: z
-    .string()
-    .trim()
-    .max(MAX_SEARCH_LENGTH, `Search must have at most ${MAX_SEARCH_LENGTH} characters`)
-    .optional(),
+  search: searchSchema.optional(),
   status: z.enum(RegistrationStatus).optional(),
   sortBy: z.enum(['registeredAt', 'fullName']).default('registeredAt'),
   order: sortOrderSchema.default('asc'),
