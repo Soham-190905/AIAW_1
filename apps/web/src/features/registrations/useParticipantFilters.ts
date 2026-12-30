@@ -25,6 +25,12 @@ function toParams(filters: RegistrationListQuery): URLSearchParams {
   return params;
 }
 
+/** The filters that the list shows now. */
+export function useUrlFilters(): RegistrationListQuery {
+  const [params] = useSearchParams();
+  return readFilters(params);
+}
+
 /** Search, status, sorting and page. They are kept in the URL, so a refresh doesn't lose them. */
 export function useParticipantFilters() {
   const [params, setParams] = useSearchParams();

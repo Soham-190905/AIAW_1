@@ -1,4 +1,10 @@
-import type { IsoDateTime, RegistrationDto } from '@event-portal/shared';
+import {
+  EventStatus,
+  RegistrationStatus,
+  type EventDto,
+  type IsoDateTime,
+  type RegistrationDto,
+} from '@event-portal/shared';
 import {
   Table,
   TableBody,
@@ -11,6 +17,7 @@ import {
 } from '@mui/material';
 import dayjs from 'dayjs';
 import { RegistrationStatusChip } from '../../shared/components';
+import { CancelRegistration } from './CancelRegistration';
 
 /** Columns without a width share the rest equally. */
 const COLUMNS: { label: string; width?: number | string }[] = [
@@ -19,6 +26,7 @@ const COLUMNS: { label: string; width?: number | string }[] = [
   { label: 'Organization' },
   { label: 'Registered', width: 104 },
   { label: 'Status', width: 132 },
+  { label: 'Actions', width: 100 },
 ];
 
 const formatDate = (date: IsoDateTime) => dayjs(date).format('D MMM YYYY');
@@ -35,6 +43,7 @@ const responsive: SxProps<Theme> = (theme) => ({
     '& thead': { display: 'none' },
     '& tr': { py: 1.5, borderBottom: 1, borderColor: 'divider' },
     '& td': { border: 0, px: 0, py: 0.5 },
+    '& td:empty': { display: 'none' },
     '& td[data-label]': { display: 'grid', gridTemplateColumns: '7rem 1fr' },
     '& td[data-label]::before': {
       content: 'attr(data-label)',
@@ -43,7 +52,18 @@ const responsive: SxProps<Theme> = (theme) => ({
   },
 });
 
-export function ParticipantTable({ registrations }: { registrations: RegistrationDto[] }) {
+/** SPEC 4.4: until the event is completed. A cancelled event has no active registrations. */
+const isCancellable = (registration: RegistrationDto, event: EventDto) =>
+  registration.status === RegistrationStatus.ACTIVE &&
+  (event.status === EventStatus.UPCOMING || event.status === EventStatus.ONGOING);
+
+interface ParticipantTableProps {
+  registrations: RegistrationDto[];
+  event: EventDto;
+  onCancelled: () => void;
+}
+
+export function ParticipantTable({ registrations, event, onCancelled }: ParticipantTableProps) {
   return (
     <Table aria-label="Participants" sx={responsive}>
       <TableHead>
@@ -57,14 +77,23 @@ export function ParticipantTable({ registrations }: { registrations: Registratio
       </TableHead>
       <TableBody>
         {registrations.map((registration) => (
-          <ParticipantRow key={registration.id} registration={registration} />
+          <ParticipantRow
+            key={registration.id}
+            registration={registration}
+            event={event}
+            onCancelled={onCancelled}
+          />
         ))}
       </TableBody>
     </Table>
   );
 }
 
-function ParticipantRow({ registration }: { registration: RegistrationDto }) {
+interface ParticipantRowProps extends Omit<ParticipantTableProps, 'registrations'> {
+  registration: RegistrationDto;
+}
+
+function ParticipantRow({ registration, event, onCancelled }: ParticipantRowProps) {
   const { fullName, email, phone, organization, designation, status } = registration;
   return (
     <TableRow>
@@ -87,6 +116,11 @@ function ParticipantRow({ registration }: { registration: RegistrationDto }) {
             </Typography>
           )}
         </div>
+      </TableCell>
+      <TableCell>
+        {isCancellable(registration, event) && (
+          <CancelRegistration registration={registration} event={event} onCancelled={onCancelled} />
+        )}
       </TableCell>
     </TableRow>
   );
