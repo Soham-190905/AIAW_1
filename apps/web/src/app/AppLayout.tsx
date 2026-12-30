@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { AppBar, Box, Button, Drawer, IconButton, Toolbar, Typography } from '@mui/material';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../features/auth/useAuth';
-import { navigation } from './navigation';
+import { navigationFor } from './navigation';
 import { SideMenu } from './SideMenu';
 
 /** On wide screens organizers have the menu beside the page, everyone else above it. */
@@ -63,7 +63,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 aria-label="Main navigation"
                 sx={{ display: { xs: 'none', md: 'flex' }, gap: 1 }}
               >
-                {navigation.map((item) => (
+                {navigationFor(user).map((item) => (
                   <Button
                     key={item.to}
                     component={RouterLink}

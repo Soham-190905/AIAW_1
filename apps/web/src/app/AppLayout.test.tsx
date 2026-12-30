@@ -28,6 +28,11 @@ function openAs(role: Role) {
   renderWithProviders(<AppLayout>Page</AppLayout>, { initialEntries: ['/events'] });
 }
 
+const linkNames = (menu: HTMLElement) =>
+  within(menu)
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+
 const mainNavigation = () => screen.getByRole('navigation', { name: 'Main navigation' });
 
 beforeEach(() => {
@@ -71,5 +76,19 @@ describe('AppLayout', () => {
     expect(await screen.findByText('Asha Rao')).toBeInTheDocument();
     expect(within(mainNavigation()).queryByText('Asha Rao')).not.toBeInTheDocument();
     expect(screen.getByRole('banner')).toContainElement(mainNavigation());
+  });
+
+  it.each([
+    [Role.ORGANIZER, ['Dashboard', 'Events', 'My events']],
+    [Role.PARTICIPANT, ['Events']],
+  ])('shows the role %s only its own entries, also in the mobile menu', async (role, entries) => {
+    openAs(role);
+    await screen.findByText('Asha Rao');
+    expect(linkNames(mainNavigation())).toEqual(entries);
+
+    fireEvent.click(screen.getByText('Menu'));
+    expect(linkNames(screen.getByRole('navigation', { name: 'Mobile navigation' }))).toEqual(
+      entries,
+    );
   });
 });
