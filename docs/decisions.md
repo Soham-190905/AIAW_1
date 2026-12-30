@@ -110,3 +110,11 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Wrong role | The "No access" page appears at the same URL. Only `/dashboard` sends participants to `/events` (SPEC section 6) | The Back button keeps working | Decided |
 | Menu entry for one role | Add `role` to the entry in `navigation.ts` | The sidebar, top bar and mobile menu use the same list | Decided |
 | New organizer endpoint | Add it to the list "organizer endpoints" in `apps/api/tests/access.test.ts` | One list shows that every endpoint refuses participants | Decided. **Needed in T12, T15 and T16** |
+
+## T16 Dashboard (M1, built by M3)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Numbers in `GET /dashboard` | One query loads all own events, and every number is counted from that list | The numbers always agree with each other, and the status rules aren't written again | Decided |
+| `registrationsPerEvent` | Every own event, also completed and cancelled ones, earliest start first | As in the design | Decided |
+| Pull requests | Two: first the API, then the page | Keeps each one small enough to review | Decided |
