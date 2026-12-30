@@ -70,7 +70,15 @@ function registrationStepSchema(step: number) {
   });
 }
 
-export function RegistrationWizard({ user, event }: { user: UserDto; event: EventDetailsDto }) {
+export function RegistrationWizard({
+  user,
+  event,
+  onRegistered,
+}: {
+  user: UserDto;
+  event: EventDetailsDto;
+  onRegistered: () => void;
+}) {
   const [activeStep, setActiveStep] = useState(0);
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(activeStep);
@@ -107,6 +115,7 @@ export function RegistrationWizard({ user, event }: { user: UserDto; event: Even
   const registrationMutation = useMutation({
     mutationFn: (input: RegistrationInput) => createRegistration(event.id, input),
     onSuccess: () => {
+      onRegistered();
       void queryClient.invalidateQueries({ queryKey: queryKeys.events.detail(event.id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.events.lists() });
     },

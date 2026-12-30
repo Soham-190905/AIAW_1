@@ -1,5 +1,6 @@
 import { Role, type EventDetailsDto, type UserDto } from '@event-portal/shared';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -96,5 +97,65 @@ describe('EventRegistrationPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This event has no seats left.');
     expect(screen.queryByRole('button', { name: 'Confirm registration' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the success confirmation after the event reload reports full', async () => {
+    let eventRequests = 0;
+    server.use(
+      http.get(`${env.VITE_API_BASE_URL}/events/event-demo-1`, () => {
+        eventRequests += 1;
+        return HttpResponse.json({
+          data:
+            eventRequests === 1
+              ? { ...fullEvent, activeRegistrations: 24, availableSeats: 56, isFull: false }
+              : fullEvent,
+        });
+      }),
+      http.post(`${env.VITE_API_BASE_URL}/events/event-demo-1/registrations`, () =>
+        HttpResponse.json(
+          {
+            data: {
+              id: 'registration-1',
+              eventId: 'event-demo-1',
+              fullName: participant.name,
+              email: participant.email,
+              phone: '+12025550123',
+              organization: 'Example University',
+              designation: 'Student',
+              status: 'ACTIVE',
+              registeredAt: new Date().toISOString(),
+              cancelledAt: null,
+            },
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    renderWithProviders(
+      <AuthContext.Provider value={auth}>
+        <Routes>
+          <Route path="/events/:id/register" element={<EventRegistrationPage />} />
+        </Routes>
+      </AuthContext.Provider>,
+      { initialEntries: ['/events/event-demo-1/register'] },
+    );
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Phone' }), '+12025550123');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Organization' }),
+      'Example University',
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Designation' }), 'Student');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'I consent to this registration.' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm registration' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent("You're registered!");
+    await waitFor(() => expect(eventRequests).toBeGreaterThanOrEqual(2));
+    expect(screen.getByRole('status')).toHaveTextContent('Your seat is reserved');
+    expect(screen.queryByText('This event has no seats left.')).not.toBeInTheDocument();
   });
 });

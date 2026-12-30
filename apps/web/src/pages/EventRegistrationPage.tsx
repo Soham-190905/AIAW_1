@@ -1,6 +1,7 @@
-import { Alert, Link, Stack } from '@mui/material';
+import { Alert, Button, Link, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink, useParams } from 'react-router';
+import { useState } from 'react';
 import { queryKeys } from '../shared/api';
 import { errorMessage } from '../features/auth/errorMessage';
 import { fetchEvent } from '../features/events/eventsApi';
@@ -12,6 +13,7 @@ import { ErrorState, LoadingState, PageHeader } from '../shared/components';
 export default function EventRegistrationPage() {
   const { id = '' } = useParams();
   const { status, user } = useAuth();
+  const [registrationSucceeded, setRegistrationSucceeded] = useState(false);
   const {
     data: event,
     error,
@@ -37,14 +39,35 @@ export default function EventRegistrationPage() {
       >
         Back to event
       </Link>
-      {event ? (
+      {registrationSucceeded ? (
+        <Stack spacing={2}>
+          <Alert severity="success" role="status">
+            <Typography component="h1" variant="h3">
+              You're registered!
+            </Typography>
+            {event && <Typography>Your seat is reserved for {event.name}.</Typography>}
+          </Alert>
+          <Button
+            component={RouterLink}
+            to={`/events/${id}`}
+            variant="outlined"
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            View event details
+          </Button>
+        </Stack>
+      ) : event ? (
         blockReason ? (
           <Stack spacing={2}>
             <PageHeader title={event.name} />
             <Alert severity="warning">{blockReason}</Alert>
           </Stack>
         ) : (
-          <RegistrationWizard user={user} event={event} />
+          <RegistrationWizard
+            user={user}
+            event={event}
+            onRegistered={() => setRegistrationSucceeded(true)}
+          />
         )
       ) : event === null ? (
         <PageHeader title="Event not found" description="It may have been deleted." />

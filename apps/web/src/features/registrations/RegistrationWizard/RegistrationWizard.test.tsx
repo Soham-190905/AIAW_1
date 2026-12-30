@@ -64,7 +64,9 @@ afterEach(() => {
 
 describe('RegistrationWizard', () => {
   it('keeps the user on Personal until its required fields are valid', async () => {
-    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
+    renderWithProviders(
+      <RegistrationWizard user={participant} event={event} onRegistered={() => undefined} />,
+    );
 
     expect(screen.getByRole('textbox', { name: 'Full name' })).toHaveValue('Asha Rao');
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('asha@demo.test');
@@ -79,7 +81,9 @@ describe('RegistrationWizard', () => {
   });
 
   it('keeps a field error visible after the field loses focus', async () => {
-    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
+    renderWithProviders(
+      <RegistrationWizard user={participant} event={event} onRegistered={() => undefined} />,
+    );
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Phone' }), '123');
     await userEvent.tab();
@@ -90,7 +94,9 @@ describe('RegistrationWizard', () => {
   });
 
   it('validates each step, preserves values when going back, and reviews all information', async () => {
-    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
+    renderWithProviders(
+      <RegistrationWizard user={participant} event={event} onRegistered={() => undefined} />,
+    );
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Phone' }), '+12025550123');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -162,7 +168,9 @@ describe('RegistrationWizard', () => {
         );
       }),
     );
-    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
+    renderWithProviders(
+      <RegistrationWizard user={participant} event={event} onRegistered={() => undefined} />,
+    );
     await fillReviewStep();
     await userEvent.click(
       screen.getByRole('checkbox', { name: 'I consent to this registration.' }),
@@ -201,7 +209,9 @@ describe('RegistrationWizard', () => {
         );
       }),
     );
-    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
+    renderWithProviders(
+      <RegistrationWizard user={participant} event={event} onRegistered={() => undefined} />,
+    );
     await fillReviewStep();
     await userEvent.click(
       screen.getByRole('checkbox', { name: 'I consent to this registration.' }),
@@ -224,7 +234,9 @@ describe('RegistrationWizard', () => {
         return HttpResponse.json({ data: {} }, { status: 201 });
       }),
     );
-    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
+    renderWithProviders(
+      <RegistrationWizard user={participant} event={event} onRegistered={() => undefined} />,
+    );
     await fillReviewStep();
 
     await userEvent.click(screen.getByRole('button', { name: 'Confirm registration' }));
