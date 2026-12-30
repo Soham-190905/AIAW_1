@@ -1,4 +1,4 @@
-import { Role, type UserDto } from '@event-portal/shared';
+import { Role, type EventDetailsDto, type UserDto } from '@event-portal/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -15,9 +15,30 @@ const participant: UserDto = {
   designation: null,
 };
 
+const event: EventDetailsDto = {
+  id: 'event-1',
+  name: 'Design Meetup',
+  description: 'A meetup about design systems.',
+  category: 'MEETUP',
+  venue: 'City Hall',
+  startAt: '2027-01-15T17:00:00.000Z',
+  endAt: '2027-01-15T20:00:00.000Z',
+  status: 'UPCOMING',
+  capacity: 40,
+  activeRegistrations: 12,
+  availableSeats: 28,
+  isFull: false,
+  cancelledAt: null,
+  cancellationReason: null,
+  organizer: { id: 'organizer-1', name: 'Taylor Organizer' },
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+  myRegistration: null,
+};
+
 describe('RegistrationWizard', () => {
   it('keeps the user on Personal until its required fields are valid', async () => {
-    renderWithProviders(<RegistrationWizard user={participant} />);
+    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
 
     expect(screen.getByRole('textbox', { name: 'Full name' })).toHaveValue('Asha Rao');
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('asha@demo.test');
@@ -31,12 +52,23 @@ describe('RegistrationWizard', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps a field error visible after the field loses focus', async () => {
+    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Phone' }), '123');
+    await userEvent.tab();
+
+    expect(
+      await screen.findByText('Enter 10 to 15 digits, with an optional + at the start'),
+    ).toBeVisible();
+  });
+
   it('validates each step, preserves values when going back, and reviews all information', async () => {
-    renderWithProviders(<RegistrationWizard user={participant} />);
+    renderWithProviders(<RegistrationWizard user={participant} event={event} />);
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Phone' }), '+12025550123');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByRole('heading', { name: 'Professional details' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Professional details' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Organization must have at least 2 characters')).toBeInTheDocument();
@@ -67,9 +99,11 @@ describe('RegistrationWizard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('textbox', { name: 'Organization' })).toHaveValue('Example University');
     expect(screen.getByRole('textbox', { name: 'Designation' })).toHaveValue('Student');
+    expect(screen.getByRole('heading', { name: 'Professional details' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('textbox', { name: 'Phone' })).toHaveValue('+12025550123');
+    expect(screen.getByRole('heading', { name: 'Personal details' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
