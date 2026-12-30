@@ -76,6 +76,17 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | My events | All own events, earliest start first, without search and filters | The API gets status filter, search and sorting in T13. The design opens on upcoming and ongoing events | Decided, until T13 |
 | Cancel and delete in "My events" | Not in T7 | They belong to T12, in the Actions column of `MyEventsTable.tsx` | Decided |
 
+## T12 Cancel and delete events (M2)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Cancelling an event in the API | One transaction locks the event, cancels its active registrations and sets `activeCount` to 0 | A registration at the same moment is cancelled too | Decided. **T15 also has to lock the event first, with `lockEvent`** |
+| Reason for cancelling | Optional, at most 300 characters, shown on the event page | In the API contract and the design (V-17) | Decided |
+| Actions in "My events" | Edit, and a "More" menu with Cancel and Delete. Cancelled and completed events only have Delete | As in the design | Decided |
+| Deleting with active registrations | A message suggests cancelling, without a dialog. A completed event says why it can't be deleted. The API checks it too | A completed event can't be cancelled either | Decided |
+| Fields in a confirmation dialog | `ConfirmationDialog` shows optional `children` below the message | Needed for the reason | Decided. **Also useful in T15** |
+| Owner's event page | No Cancel or Delete there | The SPEC describes these actions only for "My events". V-05 is still open | Decided, until V-05 |
+
 ## T13 Search, filters, sorting and pagination (M3)
 
 | Topic | Decision | Why | Status |

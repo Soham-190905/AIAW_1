@@ -1,8 +1,10 @@
-import type {
-  CreateEventInput,
-  EventListQuery,
-  EventStatus,
-  UpdateEventInput,
+import {
+  RegistrationStatus,
+  type CancelEventInput,
+  type CreateEventInput,
+  type EventListQuery,
+  type EventStatus,
+  type UpdateEventInput,
 } from '@event-portal/shared';
 import type { Prisma, Registration } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -105,4 +107,27 @@ export function updateEvent(
   input: UpdateEventInput,
 ): Promise<EventWithOrganizer> {
   return tx.event.update({ where: { id }, data: input, include });
+}
+
+/** Also cancels the active registrations. The event must be locked with `lockEvent`. */
+export async function cancelEvent(
+  tx: Prisma.TransactionClient,
+  id: string,
+  { reason }: CancelEventInput,
+  cancelledAt: Date,
+): Promise<EventWithOrganizer> {
+  await tx.registration.updateMany({
+    where: { eventId: id, status: RegistrationStatus.ACTIVE },
+    data: { status: RegistrationStatus.CANCELLED, cancelledAt },
+  });
+  return tx.event.update({
+    where: { id },
+    data: { cancelledAt, cancellationReason: reason ?? null, activeCount: 0 },
+    include,
+  });
+}
+
+/** The database also deletes the registrations of the event. */
+export async function deleteEvent(tx: Prisma.TransactionClient, id: string): Promise<void> {
+  await tx.event.delete({ where: { id } });
 }

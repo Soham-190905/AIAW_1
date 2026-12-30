@@ -1,6 +1,5 @@
 import type { EventDto } from '@event-portal/shared';
 import {
-  Button,
   Link,
   Table,
   TableBody,
@@ -15,15 +14,15 @@ import dayjs from 'dayjs';
 import { Link as RouterLink } from 'react-router';
 import { StatusChip } from '../../../shared/components';
 import { eventDates } from '../eventText';
-import { isEditable } from './isEditable';
+import { EventActions } from './EventActions';
 
 /** The column without a width gets the rest. */
-const COLUMNS: { label: string; width?: number | string }[] = [
+const COLUMNS: { label: string; width?: number | string | { md: number; lg: number } }[] = [
   { label: 'Date', width: '24%' },
   { label: 'Event' },
   { label: 'Status', width: 140 },
   { label: 'Registrations', width: 130 },
-  { label: 'Actions', width: 100 },
+  { label: 'Actions', width: { md: 110, lg: 190 } },
 ];
 
 /** On small screens every row becomes a block, and every value shows the name of its column. */
@@ -108,16 +107,7 @@ function EventRow({ event }: { event: EventDto }) {
         </Link>
       </TableCell>
       <TableCell>
-        {isEditable(event) && (
-          <Button
-            component={RouterLink}
-            to={`/organizer/events/${id}/edit`}
-            variant="outlined"
-            aria-label={`Edit ${name}`}
-          >
-            Edit
-          </Button>
-        )}
+        <EventActions event={event} />
       </TableCell>
     </TableRow>
   );
