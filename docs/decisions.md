@@ -75,3 +75,12 @@ The [design](design/README.md) shows how the pages should look. Where the app do
 | Status filter in the API | `withStatus` in `events.repository.ts` repeats the rules of `deriveEventStatus` as database conditions. Change both together | The status isn't stored, and filtering after the query would break the pages | Decided |
 | Own events | All filters also work with `owner=me` | "My events" can use them | Decided |
 | Pull requests | Two: first the API, then the page | Keeps each one small enough to review | Decided |
+
+## T11 Role navigation and access checks (M1)
+
+| Topic | Decision | Why | Status |
+|---|---|---|---|
+| Page for one role | Put its route inside the matching `RequireRole` in `router.tsx`. Don't check the role in the page | All rules are in one place | Decided |
+| Wrong role | The "No access" page appears at the same URL. Only `/dashboard` sends participants to `/events` (SPEC section 6) | The Back button keeps working | Decided |
+| Menu entry for one role | Add `role` to the entry in `navigation.ts` | The sidebar, top bar and mobile menu use the same list | Decided |
+| New organizer endpoint | Add it to the list "organizer endpoints" in `apps/api/tests/access.test.ts` | One list shows that every endpoint refuses participants | Decided. **Needed in T12, T15 and T16** |

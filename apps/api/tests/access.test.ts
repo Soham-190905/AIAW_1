@@ -47,6 +47,23 @@ describe('authenticate', () => {
   });
 });
 
+describe('organizer endpoints', () => {
+  // Add every new endpoint for organizers here.
+  it.each([
+    ['post', '/events'],
+    ['put', '/events/1'],
+    ['get', '/events/1/registrations'],
+  ] as const)('%s %s needs a login and the organizer role', async (method, path) => {
+    const withoutLogin = await anonymous[method](path);
+    expect(withoutLogin.status).toBe(401);
+    expect(withoutLogin.body.error.code).toBe('UNAUTHENTICATED');
+
+    const asParticipant = await as(await createUser())[method](path);
+    expect(asParticipant.status).toBe(403);
+    expect(asParticipant.body.error.code).toBe('FORBIDDEN');
+  });
+});
+
 describe('requireRole', () => {
   const organizerApp = express();
   organizerApp.get('/', authenticate, requireRole(Role.ORGANIZER), (_req, res) => {

@@ -2,7 +2,7 @@ import { Role, type UserDto } from '@event-portal/shared';
 import { Box, ListItemButton, Typography, type SxProps, type Theme } from '@mui/material';
 import { Link as RouterLink, useLocation } from 'react-router';
 import { LogOutIcon } from '../shared/components/icons';
-import { navigation } from './navigation';
+import { navigationFor } from './navigation';
 
 interface SideMenuProps {
   label: string;
@@ -50,7 +50,7 @@ export function SideMenu({ label, user, onLogout, onNavigate, sx }: SideMenuProp
       <Typography sx={{ px: 1.5, pb: 3, fontSize: '1.125rem', fontWeight: 800 }}>
         Event Portal
       </Typography>
-      {navigation.map(({ label: text, to, Icon }) => {
+      {navigationFor(user).map(({ label: text, to, Icon }) => {
         const selected = pathname.startsWith(to);
         return (
           <ListItemButton
