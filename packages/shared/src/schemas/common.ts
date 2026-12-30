@@ -15,6 +15,11 @@ export type Paging = z.infer<typeof pagingSchema>;
 export const sortOrderSchema = z.enum(['asc', 'desc']);
 export type SortOrder = z.infer<typeof sortOrderSchema>;
 
+export const searchSchema = z
+  .string()
+  .trim()
+  .max(MAX_SEARCH_LENGTH, `Search must have at most ${MAX_SEARCH_LENGTH} characters`);
+
 export const idSchema = z.uuid('Invalid ID');
 
 export const phoneSchema = z
